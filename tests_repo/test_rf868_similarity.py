@@ -19,7 +19,7 @@ def bits(n, seed):
 def capture(seq, value, time, fmt='carrier_bits_hex'):
     return _parse_capture(dict(radio=2, format=fmt, frequency_hz=868300000,
         capture_phase='sync868_carrier_window' if fmt=='carrier_bits_hex' else 'sync868_preamble_window',
-        boot_id=1, sequence=seq, uptime_ms=time,
+        boot_id=1, sequence=seq, uptime_ms=time, bit_count=len(value),
         hex=bytes(int(value[i:i+8],2) for i in range(0,len(value),8)).hex()))
 
 
