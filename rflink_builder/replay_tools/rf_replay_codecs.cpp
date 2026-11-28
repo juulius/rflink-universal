@@ -1,10 +1,11 @@
 // Offline RFLink 868 MHz replay adapter. Deliberately links the SAME
 // RAMSES-II and Itho source files as native firmware, without radio, SPI or TX.
-// Each stdin line must be exactly one 63-byte FIFO packet in 126 hex digits.
+// FIFO and SYNC lines contain 63 bytes; CARRIER lines contain 1..384 bytes.
 // Outputs one small JSON verdict per line; no device addresses or raw secrets.
 #include "rflink_ramses_codec.hpp"
 #include "rflink_itho_codec.hpp"
 #include "rflink_sync868_replay.hpp"
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdint>
@@ -71,18 +72,23 @@ void emit(const std::array<uint8_t,kPacketBytes>& packet) {
 // Each automatic window is an independent fragment. Never concatenate
 // separate rows or treat carrier context as protocol validation.
 bool read_window(void* context,uint32_t index,rflink::ClockedBitBlock* out){
-  if(index!=0 || !out)return false;
-  *out=*static_cast<const rflink::ClockedBitBlock*>(context);return true;
+  const auto& blocks=*static_cast<const std::vector<rflink::ClockedBitBlock>*>(context);
+  if(index>=blocks.size() || !out)return false;
+  *out=blocks[index];return true;
 }
-void emit_sync(const std::array<uint8_t,kPacketBytes>& packet){
-  rflink::ClockedBitBlock block{};
-  block.epoch=1;block.bit_count=504;block.window_end=true;
-  // Scanner uses timestamps only for validity. These are synthetic
-  // positional placeholders, not measurement timestamps or RF timing.
-  block.first_sample_us=0;block.last_sample_us=503;
-  for(size_t i=0;i<packet.size();++i)block.bytes[i]=packet[i];
+void emit_sync(const std::vector<uint8_t>& packet){
+  std::vector<rflink::ClockedBitBlock> blocks;
+  for(size_t offset=0;offset<packet.size();){
+    rflink::ClockedBitBlock block{};
+    const size_t size=std::min(block.bytes.size(),packet.size()-offset);
+    block.epoch=1;block.bit_count=static_cast<uint16_t>(size*8);
+    block.first_sample_us=offset*8;block.last_sample_us=(offset+size)*8-1;
+    block.window_end=(offset+size==packet.size());
+    for(size_t i=0;i<size;++i)block.bytes[i]=packet[offset+i];
+    blocks.push_back(block);offset+=size;
+  }
   rflink::Sync868ReplayReport report{};
-  if(!rflink::replay_sync868_frozen(1,read_window,&block,true,&report)){
+  if(!rflink::replay_sync868_frozen(static_cast<uint32_t>(blocks.size()),read_window,&blocks,true,&report)){
     std::cout << R"({"protocol":null,"reason":"sync_window_scan_failed","hardware_crc_verified":false})" << '\n';
     return;
   }
@@ -110,11 +116,25 @@ int main() {
   while(std::getline(std::cin,line)){
     if(!line.empty() && line.back()=='\r')line.pop_back();
     const bool sync=line.rfind("SYNC:",0)==0;
+    const bool carrier=line.rfind("CARRIER:",0)==0;
+    if(carrier){
+      const std::string hex=line.substr(8);
+      std::vector<uint8_t> data;
+      bool ok=!hex.empty() && hex.size()<=768 && hex.size()%2==0;
+      for(size_t i=0;ok && i<hex.size();i+=2){
+        const int hi=nibble(hex[i]),lo=nibble(hex[i+1]);
+        if(hi<0 || lo<0){ok=false;break;}
+        data.push_back(static_cast<uint8_t>(hi*16+lo));
+      }
+      if(ok)emit_sync(data);
+      else std::cout << R"({"protocol":null,"reason":"invalid_fifo_hex_or_length","hardware_crc_verified":false})" << '\n';
+      continue;
+    }
     if(!parse(sync?line.substr(5):line,packet)){
       std::cout << R"({"protocol":null,"reason":"invalid_fifo_hex_or_length","hardware_crc_verified":false})" << '\n';
       continue;
     }
-    if(sync)emit_sync(packet);else emit(packet);
+    if(sync)emit_sync(std::vector<uint8_t>(packet.begin(),packet.end()));else emit(packet);
   }
   return std::cin.bad()?1:0;
 }
