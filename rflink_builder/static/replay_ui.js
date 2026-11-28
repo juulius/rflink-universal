@@ -180,6 +180,8 @@ function summary(slot){
  if(sync?.windows)el.append(make('p',sync.windows+' automatic 868 windows ('+(sync.carrier_windows||0)+' carrier-triggered) · '+
   (sync.exact_repeat_groups||0)+' identical-window groups · '+
   (sync.windows_with_carrier_high||0)+' windows with sampled carrier high.','minor'));
+ const prefix=report.ramses_prefix_insights?.summary;
+ if(prefix)el.append(make('p','RAMSES-II: '+(prefix.windows_with_sync||0)+' vensters met synchronisatie · '+(prefix.prefixes_with_address||0)+' adreskandidaten · '+(prefix.uart_framing_error||0)+' UART-fouten · '+(prefix.manchester_error||0)+' Manchester-fouten. Onbevestigde velden zijn geen geldige telegrammen.','minor'));
  const sim=report.rf868_similarity?.summary;
  if(sim){
   el.append(make('p','868 verschoven bitvergelijking: '+(sim.compared_windows||0)+' vensters · '+(sim.pairs_checked||0)+' vergelijkingen · '+(sim.matching_pairs||0)+' overeenkomende paren · maximaal '+(sim.longest_match_bits||0)+' bits.','minor'));
@@ -299,6 +301,8 @@ function compactReplayDiagnosis(report){
    summary:selectCounts(report.rf868_insights?.summary||{},['windows','carrier_windows','exact_repeat_groups',
     'windows_in_repeat_groups','windows_with_carrier_high','carrier_sampled','carrier_not_recorded',
     'carrier_invalid_timing','carrier_history_unavailable','carrier_no_matching_samples'])},
+  ramses_prefix_insights:{available:report.ramses_prefix_insights?.version===1,
+   summary:selectCounts(report.ramses_prefix_insights?.summary||{},['windows_scanned','windows_with_sync','prefixes','prefixes_with_address','prefixes_with_command','anonymous_address_candidates','uart_framing_error','manchester_error','window_end','terminator','length_limit','window_prefix_limit_reached'])},
   rf868_similarity:{available:report.rf868_similarity?.version===1,
    summary:selectCounts(report.rf868_similarity?.summary||{},['unique_windows','compared_windows','pairs_checked','matching_pairs','reported_pairs','longest_match_bits','nearby_possible_overlap_pairs','separated_observations_pairs','unknown_pairs','skipped_window_limit','skipped_length','pairs_seed_limited','duplicate_rows_ignored']),
    matches:(Array.isArray(report.rf868_similarity?.matches)?report.rf868_similarity.matches:[]).slice(0,12).map(m=>({
