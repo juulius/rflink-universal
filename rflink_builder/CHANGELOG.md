@@ -1,5 +1,12 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.65 (offline shifted 868 MHz evidence)
+
+- Compare retained carrier and preamble bit windows by exact shifted, informative 48-bit seeds and bounded extension. Report lengths, offsets and capture references, never raw bits.
+- Distinguish nearby possibly overlapping observations from separated timestamps; neither proves independent transmissions or a device identity.
+- Expose counts and top matches in full/compact reports and summary UI. Search capped at 128 windows, 4096 bits per window and 32 extensions per pair with explicit limit counters.
+- No firmware, radio profile, filters or decoder changes.
+
 ## v0.6.64 (two-stage Ingress report download)
 
 - Prepare JSON via authenticated fetch with explicit HTTP errors and show a real GET attachment link for a second user click, compatible with download managers that cannot repeat a POST.

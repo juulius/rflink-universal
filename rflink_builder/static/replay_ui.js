@@ -180,6 +180,12 @@ function summary(slot){
  if(sync?.windows)el.append(make('p',sync.windows+' automatic 868 windows ('+(sync.carrier_windows||0)+' carrier-triggered) · '+
   (sync.exact_repeat_groups||0)+' identical-window groups · '+
   (sync.windows_with_carrier_high||0)+' windows with sampled carrier high.','minor'));
+ const sim=report.rf868_similarity?.summary;
+ if(sim){
+  el.append(make('p','868 verschoven bitvergelijking: '+(sim.compared_windows||0)+' vensters · '+(sim.pairs_checked||0)+' vergelijkingen · '+(sim.matching_pairs||0)+' overeenkomende paren · maximaal '+(sim.longest_match_bits||0)+' bits.','minor'));
+  el.append(make('p',(sim.nearby_possible_overlap_pairs||0)+' mogelijk overlappende opnames · '+(sim.separated_observations_pairs||0)+' paren met afzonderlijke meetmomenten. Geen protocolbewijs.','minor'));
+  if(sim.skipped_window_limit||sim.skipped_length||sim.pairs_seed_limited)el.append(make('p','Vergelijkingslimiet bereikt: niet alle mogelijke overeenkomsten onderzocht.','minor'));
+ }
 }
 // Share a bounded, deliberately whitelisted diagnostic summary rather than
 // thousands of RF records. No pulse arrays, 868 payload, candidate bitstrings,
@@ -293,6 +299,12 @@ function compactReplayDiagnosis(report){
    summary:selectCounts(report.rf868_insights?.summary||{},['windows','carrier_windows','exact_repeat_groups',
     'windows_in_repeat_groups','windows_with_carrier_high','carrier_sampled','carrier_not_recorded',
     'carrier_invalid_timing','carrier_history_unavailable','carrier_no_matching_samples'])},
+  rf868_similarity:{available:report.rf868_similarity?.version===1,
+   summary:selectCounts(report.rf868_similarity?.summary||{},['unique_windows','compared_windows','pairs_checked','matching_pairs','reported_pairs','longest_match_bits','nearby_possible_overlap_pairs','separated_observations_pairs','unknown_pairs','skipped_window_limit','skipped_length','pairs_seed_limited','duplicate_rows_ignored']),
+   matches:(Array.isArray(report.rf868_similarity?.matches)?report.rf868_similarity.matches:[]).slice(0,12).map(m=>({
+    ...selectCounts(m,['matched_bits','offset_a','offset_b','gap_ms']),
+    time_relation:['nearby_possible_overlap','separated_observations','unknown'].includes(m.time_relation)?m.time_relation:'unknown',protocol_verified:false
+   }))},
   signal_families:{available:report.signal_families?.version===1,
    summary:selectCounts(report.signal_families?.summary||{},['original_captures','timing_candidates','duplicate_rows_ignored',
     'group_limit_skipped','repeated_families','captures_in_repeated_families']),

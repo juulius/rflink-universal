@@ -24,9 +24,11 @@ import tempfile
 from pathlib import Path
 if __package__:
     from .rf_signal_families import analyze_signal_families
+    from .rf868_similarity import compare_windows
     from .rf_rtl433 import compare as compare_rtl433
 else:
     from rf_signal_families import analyze_signal_families
+    from rf868_similarity import compare_windows
     from rf_rtl433 import compare as compare_rtl433
 
 SCHEMA = "rflink-offline-replay-v1"
@@ -814,6 +816,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
         "results": outputs,
         "rf433_insights": rf433_insights,
         "rf868_insights": rf868_insights,
+        "rf868_similarity": compare_windows(captures),
         "signal_families": signal_families,
         "rtl433_comparison": rtl433_report,
         "notes": [
