@@ -55,7 +55,7 @@ class OfflineSyncReplay(unittest.TestCase):
             self.assertEqual([c["capture_id"] for c in caps],[c["capture_id"] for c in again])
             self.assertEqual(again[0]["carrier_context"],caps[0]["carrier_context"])
 
-    def test_carrier_window_observation_only(self):
+    def test_carrier_window_scanned_natively(self):
         raw={**window(),"format":"carrier_bits_hex",
              "capture_phase":"sync868_carrier_window","hex":"AA"*300,
              "count":300,"bit_count":2400,"activity_id":7,
@@ -64,7 +64,8 @@ class OfflineSyncReplay(unittest.TestCase):
         self.assertEqual(cap["activity_id"],7)
         self.assertEqual(cap["bit_count"],2400)
         result=rf_replay.replay([cap],structural_only=False)
-        self.assertEqual(result[0]["result"]["reason"],"carrier_window_observation_only")
+        self.assertEqual(result[0]["result"]["reason"],"sync_no_match_in_window")
+        self.assertEqual(rf_replay.replay([cap],structural_only=True)[0]["result"]["reason"],"carrier_window_observation_only")
         summary=rf_replay.analyze_sync_evidence([cap],result)["summary"]
         self.assertEqual(summary["carrier_windows"],1)
         self.assertEqual(result[0]["rf868_evidence"]["bit_count"],2400)

@@ -24,9 +24,13 @@ import tempfile
 from pathlib import Path
 if __package__:
     from .rf_signal_families import analyze_signal_families
+    from .rf868_similarity import compare_windows
+    from .rf868_ramses_prefix import analyze_prefixes
     from .rf_rtl433 import compare as compare_rtl433
 else:
     from rf_signal_families import analyze_signal_families
+    from rf868_similarity import compare_windows
+    from rf868_ramses_prefix import analyze_prefixes
     from rf_rtl433 import compare as compare_rtl433
 
 SCHEMA = "rflink-offline-replay-v1"
@@ -694,11 +698,11 @@ def analyze_433_evidence(captures, outputs):
 
 def replay(captures, structural_only=False):
     verdicts = [None] * len(captures)
-    fsk_indices = [i for i, cap in enumerate(captures) if cap["format"] in ("fifo_bytes_hex", "clocked_bits_hex")]
+    fsk_indices = [i for i, cap in enumerate(captures) if cap["format"] in ("fifo_bytes_hex", "clocked_bits_hex", "carrier_bits_hex")]
     if fsk_indices and not structural_only:
         with tempfile.TemporaryDirectory(prefix="rflink-replay-codecs-") as d:
             exe = _compile_native(Path(d))
-            input_lines = "\n".join(("SYNC:" if captures[i]["format"] == "clocked_bits_hex" else "") + captures[i]["hex"] for i in fsk_indices) + "\n"
+            input_lines = "\n".join(({"clocked_bits_hex":"SYNC:", "carrier_bits_hex":"CARRIER:"}.get(captures[i]["format"], "")) + captures[i]["hex"] for i in fsk_indices) + "\n"
             decoded = subprocess.run(
                 [str(exe)], input=input_lines, text=True,
                 capture_output=True, timeout=120, check=False)
@@ -719,7 +723,7 @@ def replay(captures, structural_only=False):
                 "protocol": None, "reason": reason, "candidates": candidates,
                 "protocol_verified": False,
             }
-        elif cap["format"] == "carrier_bits_hex":
+        elif cap["format"] == "carrier_bits_hex" and verdicts[i] is None:
             verdicts[i] = {"protocol": None, "reason": "carrier_window_observation_only", "protocol_verified": False}
         elif verdicts[i] is None:
             verdicts[i] = {
@@ -794,6 +798,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
     rf433_insights = analyze_433_evidence(captures, outputs)
     rf868_insights = analyze_sync_evidence(captures, outputs)
     signal_families = analyze_signal_families(captures, outputs)
+    ramses_prefixes = analyze_prefixes(captures, outputs) if not structural_only else None
     rtl433_report = compare_rtl433(captures, outputs) if rtl433 and not structural_only else None
     summary = collections.Counter()
     for rec in outputs:
@@ -814,13 +819,15 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
         "results": outputs,
         "rf433_insights": rf433_insights,
         "rf868_insights": rf868_insights,
+        "rf868_similarity": compare_windows(captures),
+        "ramses_prefix_insights": ramses_prefixes,
         "signal_families": signal_families,
         "rtl433_comparison": rtl433_report,
         "notes": [
             "Only data retained in the source export can be replayed.",
             "433 bit patterns are timing hypotheses, never validated protocols.",
             "868 protocol checks reuse firmware RAMSES-II/Itho built-in codecs; installed user recipes are not loaded.",
-            "Automatic 504-bit windows are independent fragments; no stitching or complete-frame claim. Itho structural hits and embedded RAMSES matches are reported separately.",
+            "Automatic preamble and carrier windows are independent fragments; only contiguous blocks within one capture may be scanned together. Itho structural hits and embedded RAMSES matches are reported separately.",
             "The current 868 CC1101 RX profile has hardware CRC disabled; LQI is not CRC verification.",
             "No radio hardware is accessed and no RF transmission is performed.",
             "Reports omit raw RF values and device identities; optional capture bundles contain sensitive bytes.",
