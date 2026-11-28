@@ -501,7 +501,7 @@ static std::string status_snapshot_json(){
     snapshot+=",\"boot_started_utc_ms\":"+(started?std::to_string(started):"null");
     // RMT buffers are NOT protocol frames. Keep the original fields for
     // Builder compatibility and add explicit, unambiguous stage counters.
-    // No change to the ISR, radio register profile or FIFO RX.
+    // Include ISR rearm observations without changing radio registers or FIFO RX.
     const auto append_rmt_stages=[&snapshot](const char* channel,
                                             const rflink::PulseStats& stats){
       const std::string prefix=std::string(",\"rx")+channel;
@@ -513,6 +513,13 @@ static std::string status_snapshot_json(){
       snapshot+=prefix+"_raw_short_only\":"+std::to_string(short_only);
       snapshot+=prefix+"_last_raw_pulses\":"+std::to_string(stats.last_raw_pulses);
       snapshot+=prefix+"_last_filtered_pulses\":"+std::to_string(stats.last_filtered_pulses);
+      snapshot+=prefix+"_rmt_callback_count\":"+std::to_string(stats.rmt_callback_count);
+      snapshot+=prefix+"_rmt_rearm_success_count\":"+std::to_string(stats.rmt_rearm_success_count);
+      snapshot+=prefix+"_rmt_rearm_failure_count\":"+std::to_string(stats.rmt_rearm_failure_count);
+      snapshot+=prefix+"_rmt_last_callback_us\":"+std::to_string(stats.rmt_last_callback_us);
+      snapshot+=prefix+"_rmt_rearm_last_us\":"+std::to_string(stats.rmt_rearm_last_us);
+      snapshot+=prefix+"_rmt_rearm_max_us\":"+std::to_string(stats.rmt_rearm_max_us);
+      snapshot+=prefix+"_rmt_rearm_total_us\":"+std::to_string(stats.rmt_rearm_total_us);
     };
     append_rmt_stages("43342",a);
     append_rmt_stages("43392",b);

@@ -23,6 +23,8 @@ You do **not** need to understand electronics to use the finished RFLink web int
 
 ## Test the new 868 MHz receiver (Experimental firmware)
 
+For controlled comparisons with a known doorbell or ventilation remote, see the [physical receive test plan](RX_PHYSICAL_VALIDATION.md). Save a full diagnostic CSV before changing firmware or settings; the new RMT timing observations are evidence of callback behavior, not a guarantee of reception.
+
 **New builds from main and new Experimental firmware releases** use the
 fixed 868.30 MHz 2-FSK receiver with CC1101 **GDO0 DATA and GDO2 CLOCK**.
 The Home Assistant Builder selects this automatically when building a newly

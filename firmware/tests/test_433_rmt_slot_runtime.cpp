@@ -35,6 +35,8 @@ rmt_symbol_word_t* current_buffer=nullptr;
 rmt_symbol_word_t* completed_buffer=nullptr;
 bool fail_next_arm=false;
 unsigned arm_count=0;
+int64_t fake_time_us=1000;
+int64_t timer_step_us=7;
 }
 extern "C" QueueHandle_t xQueueCreate(unsigned count,unsigned item_size) {
   return new Queue{count,item_size,{}};
@@ -84,6 +86,7 @@ extern "C" esp_err_t rmt_receive(rmt_channel_handle_t,void* buf,size_t bytes,
   return ESP_OK;
 }
 extern "C" const char* esp_err_to_name(esp_err_t){return "mock";}
+extern "C" int64_t esp_timer_get_time(){const auto now=fake_time_us;fake_time_us+=timer_step_us;return now;}
 static void emit(size_t count,unsigned start){
   assert(current_buffer && callbacks.on_recv_done);
   assert(count<=512);
@@ -109,17 +112,25 @@ int main(){
     out.push_back({count,symbols,stage,{pulses,pulses+count}});
   },&captures);
   assert(rx.start(rflink::RadioId::rf43392)==ESP_OK && arm_count==1);
+  assert(rx.stats().rmt_callback_count==0 && rx.stats().rmt_rearm_success_count==0);
   auto* first_slot=current_buffer;
   emit(2,100);
   assert(current_buffer!=first_slot && arm_count==2);
+  assert(rx.stats().rmt_callback_count==1 && rx.stats().rmt_rearm_last_us==7);
+  assert(rx.stats().rmt_last_callback_us==1000);
+  timer_step_us=11;
   auto* second_slot=current_buffer;
   emit(2,200);
   assert(current_buffer!=second_slot && current_buffer!=first_slot && arm_count==3);
+  assert(rx.stats().rmt_rearm_max_us==11 && rx.stats().rmt_rearm_total_us==18);
+  timer_step_us=7;
   auto* third_slot=current_buffer;
   // Both completion slots are owned by the queue; third completion drops
   // *itself* and rearms its own slot, never overwriting the older two.
   emit(2,300);
   assert(current_buffer==third_slot && rx.stats().queue_drops==1 && arm_count==4);
+  assert(rx.stats().rmt_callback_count==3 && rx.stats().rmt_rearm_success_count==3);
+  assert(rx.stats().rmt_rearm_total_us==25); // Dropped completion is measured too.
   rx.poll_once();
   rx.poll_once();
   assert(sink.frames.size()==2);
@@ -186,6 +197,10 @@ int main(){
   assert(!rx.stats().listening);
   assert(rx.stats().driver_errors>=1);
   assert(rx.stats().last_driver_stage==rflink::RmtRxFailureStage::rearm);
+  const auto after_failure=rx.stats();
+  assert(after_failure.rmt_rearm_failure_count==1);
+  assert(after_failure.rmt_callback_count==after_failure.rmt_rearm_success_count+1);
+  assert(after_failure.rmt_rearm_total_us==final_stats.rmt_rearm_total_us);
   assert(rx.stop()==ESP_OK);
   return 0;
 }

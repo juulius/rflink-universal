@@ -1,6 +1,7 @@
 #include "rflink_rmt_rx.hpp"
 #include "rflink_pulse_filter.hpp"
 #include "esp_clk_tree.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "freertos/task.h"
@@ -25,6 +26,7 @@ RmtPulseRx::~RmtPulseRx(){ (void)stop(); }
 bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_event_data_t* data, void* ctx){
   auto* self=static_cast<RmtPulseRx*>(ctx);
   if(!self || !self->done_ || !self->free_slots_ || !data)return false;
+  const uint64_t callback_us=static_cast<uint64_t>(esp_timer_get_time());
   BaseType_t woke=pdFALSE;
   const Completion event{static_cast<uint32_t>(data->num_symbols),self->active_slot_isr_};
   uint8_t next_slot=0;
@@ -49,11 +51,23 @@ bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_ev
   // Match ESPHome's early RMT rearm, without ISR logging/SPI/decoding/alloc.
   // RMT gets a different slot when an old completion has been queued.
   const esp_err_t armed=self->arm();
-  if(armed!=ESP_OK){
-    portENTER_CRITICAL_ISR(&self->queue_drop_mux_);
+  // Measure only the observed callback-to-return interval. The physical
+  // idle interrupt latency and actual first accepted edge are not measured.
+  const uint64_t finished_us=static_cast<uint64_t>(esp_timer_get_time());
+  const uint64_t elapsed_us=finished_us>=callback_us?finished_us-callback_us:0;
+  portENTER_CRITICAL_ISR(&self->queue_drop_mux_);
+  ++self->callback_count_isr_;
+  self->last_callback_us_isr_=callback_us;
+  if(armed==ESP_OK){
+    ++self->rearm_success_count_isr_;
+    self->rearm_last_us_isr_=elapsed_us;
+    if(elapsed_us>self->rearm_max_us_isr_)self->rearm_max_us_isr_=elapsed_us;
+    self->rearm_total_us_isr_+=elapsed_us;
+  }else{
+    ++self->rearm_failure_count_isr_;
     self->rearm_error_isr_=static_cast<int32_t>(armed);
-    portEXIT_CRITICAL_ISR(&self->queue_drop_mux_);
   }
+  portEXIT_CRITICAL_ISR(&self->queue_drop_mux_);
   return woke==pdTRUE;
 }
 esp_err_t IRAM_ATTR RmtPulseRx::arm(){
@@ -310,6 +324,13 @@ PulseStats RmtPulseRx::stats() const {
   PulseStats snapshot=stats_;
   portENTER_CRITICAL(&queue_drop_mux_);
   snapshot.queue_drops=queue_drops_isr_;
+  snapshot.rmt_callback_count=callback_count_isr_;
+  snapshot.rmt_rearm_success_count=rearm_success_count_isr_;
+  snapshot.rmt_rearm_failure_count=rearm_failure_count_isr_;
+  snapshot.rmt_last_callback_us=last_callback_us_isr_;
+  snapshot.rmt_rearm_last_us=rearm_last_us_isr_;
+  snapshot.rmt_rearm_max_us=rearm_max_us_isr_;
+  snapshot.rmt_rearm_total_us=rearm_total_us_isr_;
   portEXIT_CRITICAL(&queue_drop_mux_);
   return snapshot;
 }

@@ -22,6 +22,14 @@ struct PulseStats {
   uint32_t captures=0;
   uint32_t symbols=0;
   uint32_t queue_drops=0;
+  // Boot-local ISR observations, including completions dropped before the worker.
+  uint32_t rmt_callback_count=0;
+  uint32_t rmt_rearm_success_count=0;
+  uint32_t rmt_rearm_failure_count=0;
+  uint64_t rmt_last_callback_us=0;
+  uint64_t rmt_rearm_last_us=0; // Callback entry to successful rmt_receive return.
+  uint64_t rmt_rearm_max_us=0;
+  uint64_t rmt_rearm_total_us=0; // Successful attempts only; zero count means unavailable.
   uint32_t driver_errors=0;
   int32_t last_driver_error=0;
   RmtRxFailureStage last_driver_stage=RmtRxFailureStage::none;
@@ -95,6 +103,13 @@ private:
   // Both the ISR writer and task reader hold this same dedicated mux.
   mutable portMUX_TYPE queue_drop_mux_=portMUX_INITIALIZER_UNLOCKED;
   uint32_t queue_drops_isr_=0;
+  uint32_t callback_count_isr_=0;
+  uint32_t rearm_success_count_isr_=0;
+  uint32_t rearm_failure_count_isr_=0;
+  uint64_t last_callback_us_isr_=0;
+  uint64_t rearm_last_us_isr_=0;
+  uint64_t rearm_max_us_isr_=0;
+  uint64_t rearm_total_us_isr_=0;
   int32_t rearm_error_isr_=0; // recorded in ISR, consumed by RX task
 };
 } // namespace rflink
