@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "1330f2ce868e",
+  "source_fingerprint": "58b851de8fa6",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -210,9 +210,14 @@
       "sha256": "161ccb4b4937f26106c17f2e016c4e32a0c97d8732551e0dd9eeaac97b18cbf0"
     },
     {
+      "path": "components/rflink_radio_hal/include/rflink_rmt_capture_ring.hpp",
+      "bytes": 2318,
+      "sha256": "2e199524b0c8677d8d1b1a8c46c94bb9abcf2a1852210e1ec46044ce233c2b20"
+    },
+    {
       "path": "components/rflink_radio_hal/include/rflink_rmt_rx.hpp",
-      "bytes": 5589,
-      "sha256": "173198c9860f7085c8fd2a96253e3622208b9cf41c179b59338c5066d1390dee"
+      "bytes": 5905,
+      "sha256": "fe4a6d3033c7f0ff82cdc05a7ff852b32112ac8bd0afcb14f616beb7bb39a87e"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rmt_tx.hpp",
@@ -311,8 +316,8 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_rmt_rx.cpp",
-      "bytes": 14294,
-      "sha256": "414e190edd50893c3fd4b6fb60608ab2eb8a1feab0efb51f1eb6f4fe434e6e88"
+      "bytes": 13271,
+      "sha256": "cf32fcdbb7438378894152eacf55f952b3894cf9d913ba6d3ec8569f2af5a05b"
     },
     {
       "path": "components/rflink_radio_hal/rflink_rmt_tx.cpp",
@@ -506,8 +511,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 135649,
-      "sha256": "59325ff1b72758f3e12202489613b2b3a4a3c7d41a45232e62f9808ebaacef67"
+      "bytes": 136221,
+      "sha256": "bfb8384335f62dbf308695c2ff458d1c0d0e4d9d5ffdf59341c1378fa38f0498"
     },
     {
       "path": "main/rflink_web_ota.hpp",
@@ -771,8 +776,8 @@
     },
     {
       "path": "tests/test_433_rmt_slot_runtime.cpp",
-      "bytes": 8686,
-      "sha256": "54cd61239760bcea6a23c7f485717ede017b571507307ccaaa29a5f753a03995"
+      "bytes": 9639,
+      "sha256": "07c13acb4a1cfa49211c35fa78e2fd3844875c8d4783320af245eb17cb46dd9e"
     },
     {
       "path": "tests/test_board_ota.cpp",
@@ -916,8 +921,8 @@
     },
     {
       "path": "tests/test_stage10_contract.py",
-      "bytes": 1427,
-      "sha256": "8ed6b69fc4510f3f0a301c56d9025e4f70a6077880b20850fa21e7440891fa84"
+      "bytes": 1411,
+      "sha256": "65aca14123d12d8128e41311019a4d15d97e5bcbd85a089680933f69b8459764"
     },
     {
       "path": "tests/test_stage11_contract.py",
@@ -986,8 +991,8 @@
     },
     {
       "path": "tests/test_stage8_contract.py",
-      "bytes": 1151,
-      "sha256": "693ca0d12ebb2b4df4a903a0a46f1a55ee7d67e1c7407dc581cab2e6263a2666"
+      "bytes": 1146,
+      "sha256": "b39acd2e105e78b2c42577046004b57eaac7c8816ca73ccda01dbc3960fc4286"
     },
     {
       "path": "tests/test_stage9_contract.py",
