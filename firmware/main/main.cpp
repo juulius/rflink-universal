@@ -9,6 +9,7 @@
 #include "rflink_native_boot_guard.hpp"
 #include "rflink_packet_rx.hpp"
 #include "rflink_fifo_stream_rx.hpp"
+#include "rflink_fifo_raw_window.hpp"
 #include "rflink_sync_868_bench_rx.hpp"
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
 #include "rflink_sync868_live.hpp"
@@ -638,12 +639,27 @@ void radio_rx_task(void*) {
 #endif
   while(true){
     if(rx868stream){
-      // Diagnostic-only consumer: bounded work, never label bytes as packets.
-      // The dedicated high-priority FIFO task owns acquisition. The next
-      // increment replaces this drain with bounded raw evidence/framing.
+      // The dedicated FIFO task owns acquisition. Retain only bounded,
+      // carrier-associated windows on the ordinary RX worker.
+      static rflink::FifoRawCollector collector;
+      auto emit=[](const rflink::FifoRawWindow& w){
+        if(!event_logs)return;
+        const auto ms=boot_uptime_ms(); // consumer time, NOT on-air time
+        const auto seq=event_logs->push(rflink::LogStream::signal,
+          rflink::LogCode::rx868_fifo_stream_raw,ms,2,rflink::LogSeverity::info,
+          static_cast<uint16_t>(w.size),0,w.epoch,w.incomplete?1:0);
+        if(!seq || !detail_logs)return;
+        constexpr uint64_t kKey=(uint64_t(3)<<62);
+        rflink::FifoRawMeta meta{};
+        meta.offset=w.offset;meta.trigger_offset=w.trigger_offset;
+        meta.epoch=w.epoch;meta.incomplete=w.incomplete;
+        (void)detail_logs->save_fifo_stream(kKey|seq,ms,w.bytes.data(),w.size,meta);
+      };
       rflink::FifoStreamChunk chunk{};
-      for(unsigned n=0;n<8 && rx868stream->pop(chunk);++n){}
+      for(unsigned n=0;n<8 && rx868stream->pop(chunk);++n)
+        collector.consume(chunk,emit);
       const auto st=rx868stream->stats();
+      if(!st.pending_bytes && !st.listening)collector.reset(emit);
       static uint32_t last_fault_epoch=0;
       if(st.fault!=rflink::FifoStreamFault::none && st.epoch!=last_fault_epoch){
         last_fault_epoch=st.epoch;

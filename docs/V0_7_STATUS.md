@@ -8,7 +8,20 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 Target: dynamic RMT capture on both 433 MHz radios and continuous FIFO streaming on 868 MHz. The streaming transport foundation is implemented in source, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
 
-## 868 MHz streaming FIFO activation — source, CI and hardware pending
+## Streaming FIFO RAW evidence — source, CI pending
+
+The existing GDO2 wire now supplies CC1101 carrier sense (IOCFG2=0x0E).
+The pump samples it near each successful FIFO burst, not at individual
+on-air byte boundaries. A bounded consumer keeps up to 64 previous bytes
+and at most 384 total contiguous bytes per rising sample run; windows
+never join across stream epochs or offset gaps. The existing isolated
+868 RAW history and PSRAM detail bucket retain these as
+`fifo_stream_hex` with stream epoch/offset, trigger offset, incomplete
+flag and consumer timestamp. Logviewer, full CSV and offline replay
+accept the format as observation-only, not a decoded packet. No new
+decoder or TX, no additional log arena. Hardware and CI pending.
+
+## 868 MHz streaming FIFO activation — historical source increment
 
 Main/Experimental now selects the streaming profile at build time. The
 RadioManager exclusively starts/stops it and restores the same profile

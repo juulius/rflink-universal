@@ -77,13 +77,13 @@ def _parse_capture(obj, meta=None):
     if abs(frequency - FREQ[radio]) > 200000:
         raise ReplayError("frequency does not match radio")
     fmt = obj.get("format") or obj.get("detail_type")
-    if fmt not in ("fifo_bytes_hex", "signed_pulses_us", "clocked_bits_hex", "carrier_bits_hex"):
+    if fmt not in ("fifo_bytes_hex", "signed_pulses_us", "clocked_bits_hex", "carrier_bits_hex", "fifo_stream_hex"):
         raise ReplayError("missing or unsupported capture format")
-    if fmt in ("fifo_bytes_hex", "clocked_bits_hex", "carrier_bits_hex") and radio != 2:
+    if fmt in ("fifo_bytes_hex", "clocked_bits_hex", "carrier_bits_hex", "fifo_stream_hex") and radio != 2:
         raise ReplayError("FIFO format cannot be assigned to a 433 RMT radio")
     if fmt == "signed_pulses_us" and radio == 2:
         raise ReplayError("RMT pulse format cannot be assigned to the 868 FIFO radio")
-    if fmt in ("fifo_bytes_hex", "clocked_bits_hex", "carrier_bits_hex"):
+    if fmt in ("fifo_bytes_hex", "clocked_bits_hex", "carrier_bits_hex", "fifo_stream_hex"):
         raw = obj.get("hex", obj.get("fifo_bytes_hex"))
         if not isinstance(raw, str) or not raw or not HEX_RE.fullmatch(raw):
             raise ReplayError("invalid FIFO hex")
@@ -93,6 +93,9 @@ def _parse_capture(obj, meta=None):
         if fmt == "carrier_bits_hex":
             if not 1 <= len(data) <= 384 or _integer(obj.get("bit_count"), "bit count") != len(data)*8:
                 raise ReplayError("carrier window must contain 1..384 complete bytes")
+        elif fmt == "fifo_stream_hex":
+            if not 1 <= len(data) <= 384:
+                raise ReplayError("stream window must contain 1..384 bytes")
         elif len(data) != 63:
             raise ReplayError("868 FIFO capture must contain exactly 63 bytes")
         normalized = {"hex": data.hex().upper()}
@@ -158,6 +161,15 @@ def _parse_capture(obj, meta=None):
         for k in ("short_history", "limited"):
             if type(obj.get(k)) is bool:
                 capture[k] = obj[k]
+    if fmt == "fifo_stream_hex":
+        for k, upper in (("stream_epoch", 2**32-1), ("stream_offset", 2**53-1), ("trigger_offset", 2**53-1)):
+            capture[k] = _integer(obj.get(k), k, 0, upper)
+        if not capture["stream_offset"] <= capture["trigger_offset"] < capture["stream_offset"] + actual:
+            raise ReplayError("stream trigger offset outside window")
+        if type(obj.get("incomplete")) is not bool:
+            raise ReplayError("stream completeness flag missing")
+        capture["incomplete"] = obj["incomplete"]
+        capture["time_basis"] = "consumer_uptime"
     if fmt == "signed_pulses_us" and "decoder_input_count" in obj:
         capture["decoder_input_count"] = _integer(obj["decoder_input_count"], "decoder input count", 0, 2048)
     if not isinstance(capture["capture_phase"], str):
@@ -224,7 +236,7 @@ def load_captures(path: Path):
                         else:
                             counters["events_without_rf_details"] += 1
                         continue
-                    if row.get("detail_type") not in ("fifo_bytes_hex", "signed_pulses_us", "clocked_bits_hex", "carrier_bits_hex"):
+                    if row.get("detail_type") not in ("fifo_bytes_hex", "signed_pulses_us", "clocked_bits_hex", "carrier_bits_hex", "fifo_stream_hex"):
                         counters["non_rf_details"] += 1
                         continue
                     try:
@@ -723,6 +735,8 @@ def replay(captures, structural_only=False):
                 "protocol": None, "reason": reason, "candidates": candidates,
                 "protocol_verified": False,
             }
+        elif cap["format"] == "fifo_stream_hex":
+            verdicts[i] = {"protocol": None, "reason": "fifo_stream_window_observation_only", "protocol_verified": False}
         elif cap["format"] == "carrier_bits_hex" and verdicts[i] is None:
             verdicts[i] = {"protocol": None, "reason": "carrier_window_observation_only", "protocol_verified": False}
         elif verdicts[i] is None:
@@ -736,7 +750,7 @@ def replay(captures, structural_only=False):
             "capture_id", "radio", "frequency_hz", "format", "capture_phase",
             "boot_id", "sequence", "event_utc", "uptime_ms", "timestamp_utc_ms", "count")}
         out["quality"] = cap["quality"]
-        for field in ("bit_count", "observation", "carrier_context", "decoder_input_count", "activity_id", "sampled_span_us", "short_history", "limited"):
+        for field in ("bit_count", "observation", "carrier_context", "decoder_input_count", "activity_id", "sampled_span_us", "short_history", "limited", "stream_epoch", "stream_offset", "trigger_offset", "incomplete", "time_basis"):
             if field in cap:
                 out[field] = cap[field]
         out["result"] = verdict
@@ -829,6 +843,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
             "868 protocol checks reuse firmware RAMSES-II/Itho built-in codecs; installed user recipes are not loaded.",
             "Automatic preamble and carrier windows are independent fragments; only contiguous blocks within one capture may be scanned together. Itho structural hits and embedded RAMSES matches are reported separately.",
             "The current 868 CC1101 RX profile has hardware CRC disabled; LQI is not CRC verification.",
+            "Streaming FIFO windows are retained as observation-only bytes with epoch and offsets, never treated as legacy packets or joined across windows.",
             "No radio hardware is accessed and no RF transmission is performed.",
             "Reports omit raw RF values and device identities; optional capture bundles contain sensitive bytes.",
         ],

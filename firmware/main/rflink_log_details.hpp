@@ -12,7 +12,12 @@
 #include <mutex>
 
 namespace rflink {
-enum class DetailFormat : uint8_t { none=0, pulses=1, packet=2, text=3, carrier_bits=4 };
+enum class DetailFormat : uint8_t { none=0, pulses=1, packet=2, text=3, carrier_bits=4, fifo_stream=5 };
+struct FifoRawMeta {
+  uint64_t offset=0, trigger_offset=0;
+  uint32_t epoch=0;
+  uint8_t incomplete=0;
+};
 struct RfDetailMeta {
   uint32_t uptime_ms=0;
   uint32_t frequency_hz=0;
@@ -126,6 +131,18 @@ class DetailStore {
     return save(bucket,radio,key,carrier_window?DetailFormat::carrier_bits:
                 pulses?DetailFormat::pulses:DetailFormat::packet,
                 &meta,sizeof(meta),data,size,sync_context,sync_context_size);
+  }
+  bool save_fifo_stream(uint64_t key,uint32_t ms,const uint8_t* data,size_t count,
+                        const FifoRawMeta& stream) {
+    if(!ready_ || !key || !data || !count || count>384 ||
+       stream.trigger_offset<stream.offset || stream.trigger_offset-stream.offset>=count ||
+       (key&(uint64_t(3)<<62))!=(uint64_t(3)<<62))return false;
+    RfDetailMeta meta{};
+    meta.uptime_ms=ms;meta.frequency_hz=868300000;meta.count=static_cast<uint16_t>(count);
+    meta.hash=2166136261u;
+    for(size_t i=0;i<count;++i){meta.hash^=data[i];meta.hash*=16777619u;}
+    return save(kUnknown868DetailBucket,2,key,DetailFormat::fifo_stream,
+                &meta,sizeof(meta),data,count,&stream,sizeof(stream));
   }
   // Only vetted diagnostic text; never arbitrary URL/body/secret/keys.
   // System/Web use radio 255. TX diagnostics may use radio bucket 0..2.

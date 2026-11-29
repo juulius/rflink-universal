@@ -290,3 +290,6 @@ The candidate streaming FIFO now also has an independent timer-notified worker a
 
 
 **Current Experimental receiver (source pending CI):** Streaming FIFO replaces the older DATA+CLOCK receiver at boot. In Diagnostics or Logs, select 868.30 MHz to see byte counts, overflow, ring use and service timings. Full CSV includes these counters. Bytes are drained for transport diagnostics only; the old synchronous capture controls are hidden. Keep a rollback image; do not interpret bytes as messages. RAW retention and hardware validation remain pending. RC/Stable keeps fixed packet FIFO.
+
+
+New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export the full CSV to inspect exact bytes, epoch and offsets. Carrier sampling is approximate; a window is not a message. The Analyzer accepts these records as observation-only; no automatic protocol recognition from streaming windows is claimed.
