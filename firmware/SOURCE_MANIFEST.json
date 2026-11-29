@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "c6b372ca250f",
+  "source_fingerprint": "684eed996877",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -171,13 +171,13 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_fifo_stream.hpp",
-      "bytes": 6956,
-      "sha256": "a1d66e32a4a8a1cd9fe5092f5e70f7dec67e0a148aa8bab499064840f427f557"
+      "bytes": 7013,
+      "sha256": "aa69f58422e31ae33c811a60471ac121ddb65fc5bd44317c3aad512f0507b169"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_fifo_stream_rx.hpp",
-      "bytes": 837,
-      "sha256": "20c49508bd293b79bc0084b98b2fde225c1b30f644d6e0761c1e250f59190943"
+      "bytes": 1545,
+      "sha256": "c10211a0b52eac8d8acb47f1d9122a71a15ce5a058cf08b28079757507e23d60"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_native_boot_guard.hpp",
@@ -211,13 +211,13 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_radio_manager.hpp",
-      "bytes": 6097,
-      "sha256": "3751ad5b1e7537e238d68fe59039ea528e10c87ae237f0820a8ee6c5d261cc64"
+      "bytes": 6378,
+      "sha256": "9495f9c1f765ed4a59c93a590b0b67b2289f413bbfd7b05bbcf84afd612db5d6"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rf_profiles.hpp",
-      "bytes": 1849,
-      "sha256": "161ccb4b4937f26106c17f2e016c4e32a0c97d8732551e0dd9eeaac97b18cbf0"
+      "bytes": 1877,
+      "sha256": "90da2b4a1041f402db5198c7224035bac3f4d0741d20321b021b8ccf64193e34"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rmt_capture_ring.hpp",
@@ -296,8 +296,8 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_fifo_stream_rx.cpp",
-      "bytes": 2623,
-      "sha256": "ff7c4738c967b7edb7296c4891d4cea4df202fe6e4432dd2e59c34963919a871"
+      "bytes": 4623,
+      "sha256": "e01e9d53d919c464e8087ccc5ae2f688380ad822ed6778cf50089c1e34aaf167"
     },
     {
       "path": "components/rflink_radio_hal/rflink_native_boot_guard.cpp",
@@ -321,13 +321,13 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_radio_manager.cpp",
-      "bytes": 11373,
-      "sha256": "88503a961d104b3c9c00d7e72201011f7ec352f289057bded4a5d5075504e959"
+      "bytes": 11732,
+      "sha256": "de294b6d36dc4d1c3e7593f6fe0bb2787a54df62902e693eea51235f7e6f138d"
     },
     {
       "path": "components/rflink_radio_hal/rflink_rf_profiles.cpp",
-      "bytes": 6053,
-      "sha256": "75a2ebff5bbcd4da089363887f41bfaa4108fc9a2d2cadbc9b012668203dfa8c"
+      "bytes": 6723,
+      "sha256": "f5f5de18758f5fe8de9c6e1edaa48c2b2bdcb5af37b471f8a8954d46c433eed5"
     },
     {
       "path": "components/rflink_radio_hal/rflink_rmt_rx.cpp",
@@ -813,6 +813,11 @@
       "path": "tests/test_contract.cpp",
       "bytes": 493,
       "sha256": "3977cebe5dddcb799b32d3938d28a25598480cb134b16f91d98cdc7ca427fbc8"
+    },
+    {
+      "path": "tests/test_fifo_stream_manager.cpp",
+      "bytes": 2672,
+      "sha256": "48af1f36fc8ddf941c78fa94bfb16d88b6f0225b696f7f1b480abba7a0363116"
     },
     {
       "path": "tests/test_fifo_stream_runtime.cpp",
