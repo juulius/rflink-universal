@@ -28,7 +28,10 @@ class Sync868LogViewerContract(unittest.TestCase):
         self.assertIn("'X-RFLink-Update-Key':key", JS)
         self.assertIn("sync868TrustedLan()", JS)
         self.assertIn("window.confirm(", JS)
-        self.assertIn("if($('log-radio').value==='2')", JS)
+        # Historical capture controls must not open on the streaming receiver.
+        self.assertIn("if($('log-radio').value==='2'&&lastStatus?.rx868_stream_mode!==true)", JS)
+        self.assertIn("$('sync868-panel').hidden=s.rx868_stream_mode===true", JS)
+        self.assertIn("if(button.dataset.radioLog==='2'&&lastStatus?.rx868_stream_mode!==true)", JS)
         self.assertIn("sync868Command('arm')", JS)
         self.assertIn("sync868Command('freeze')", JS)
         self.assertIn("fetch(sync868Path+'.csv'", JS)
