@@ -125,35 +125,34 @@ int main(){
   assert(rx.stats().rmt_rearm_max_us==11 && rx.stats().rmt_rearm_total_us==18);
   timer_step_us=7;
   auto* third_slot=current_buffer;
-  // Both completion slots are owned by the queue; third completion drops
-  // *itself* and rearms its own slot, never overwriting the older two.
   emit(2,300);
-  assert(current_buffer==third_slot && rx.stats().queue_drops==1 && arm_count==4);
+  assert(current_buffer!=third_slot && rx.stats().queue_drops==0 && arm_count==4);
   assert(rx.stats().rmt_callback_count==3 && rx.stats().rmt_rearm_success_count==3);
-  assert(rx.stats().rmt_rearm_total_us==25); // Dropped completion is measured too.
-  rx.poll_once();
-  rx.poll_once();
-  assert(sink.frames.size()==2);
-  assert(captures.size()==2 && captures[0].pulses==4);
+  assert(rx.stats().rmt_rearm_total_us==25);
+  assert(rx.stats().rmt_ring_pending==3);
+  assert(rx.stats().rmt_ring_used_bytes==(512+6)*4);
+  for(int i=0;i<3;++i)rx.poll_once();
+  assert(sink.frames.size()==3);
+  assert(captures.size()==3 && captures[0].pulses==4);
   assert(captures[0].symbols==2 && captures[0].stage==0);
   assert(captures[0].durations[0]==100 && captures[0].durations[1]==-200);
-  assert(sink.frames[0].size()==5 && sink.frames[0][0]==100);
-  assert(sink.frames[0].back()==5000); // ESPHome synthetic idle-level tail
-  assert(sink.frames[1].size()==5 && sink.frames[1][0]==200);
-  assert(sink.frames[1].back()==5000);
-  assert(rx.stats().forwarded_frames==2);
+  for(unsigned i=0;i<3;++i){
+    assert(sink.frames[i].size()==5 && sink.frames[i][0]==100*(i+1));
+    assert(sink.frames[i].back()==5000);
+  }
+  assert(rx.stats().forwarded_frames==3);
   // Saturated one-frame receive buffer is still incomplete, never decoded.
   emit(512,500);
   rx.poll_once();
-  assert(rx.stats().full_frames==1 && sink.frames.size()==2);
-  assert(captures.size()==3 && captures.back().symbols==512);
+  assert(rx.stats().full_frames==1 && sink.frames.size()==3);
+  assert(captures.size()==4 && captures.back().symbols==512);
   assert(captures.back().stage==2 && captures.back().pulses==1024);
   // Zero-duration EOF terminates capture even if later RMT words contain data.
   emit(3,600);
   assert(completed_buffer && completed_buffer!=current_buffer);
   completed_buffer[1].duration0=0;
   rx.poll_once();
-  assert(sink.frames.size()==3);
+  assert(sink.frames.size()==4);
   assert(sink.frames.back().size()==3 && sink.frames.back()[0]==600);
   assert(sink.frames.back()[2]==5000);
   assert(rx.stats().last_forwarded_pulses==3);
@@ -162,7 +161,7 @@ int main(){
   // making the capture-stage totals inconsistent.
   emit(1,1000);
   rx.poll_once();
-  assert(rx.stats().forwarded_frames==4);
+  assert(rx.stats().forwarded_frames==5);
   assert(rx.stats().short_frames==1); // Only the saturated frame so far.
   assert(rx.stats().last_raw_pulses==2);
   assert(rx.stats().last_filtered_pulses==2);
@@ -174,7 +173,7 @@ int main(){
   assert(rx.stats().last_raw_pulses==2);
   assert(rx.stats().last_filtered_pulses==1);
   assert(rx.stats().last_capture_outcome==3);
-  assert(rx.stats().forwarded_frames==4);
+  assert(rx.stats().forwarded_frames==5);
   // An actual single-duration capture is correctly considered short.
   emit(1,100);
   completed_buffer[0].duration1=0;
@@ -184,7 +183,7 @@ int main(){
   assert(final_stats.last_filtered_pulses==0);
   assert(final_stats.last_capture_outcome==1);
   assert(final_stats.short_frames==2); // 1 saturated + 1 raw-short.
-  assert(final_stats.captures==7);
+  assert(final_stats.captures==8);
   assert(final_stats.captures==
          final_stats.forwarded_frames+
          final_stats.filtered_frames+
@@ -201,6 +200,29 @@ int main(){
   assert(after_failure.rmt_rearm_failure_count==1);
   assert(after_failure.rmt_callback_count==after_failure.rmt_rearm_success_count+1);
   assert(after_failure.rmt_rearm_total_us==final_stats.rmt_rearm_total_us);
+  assert(rx.stop()==ESP_OK);
+  assert(rx.stats().rmt_ring_pending==0);
+  assert(rx.stats().rmt_ring_discarded_on_stop==1);
+  assert(rx.start(rflink::RadioId::rf43392)==ESP_OK);
+  // 128 short frames fit before the separate descriptor bound is reached.
+  const auto before=rx.stats().queue_drops;
+  const auto first=sink.frames.size();
+  for(unsigned i=0;i<129;++i)emit(2,100+i);
+  assert(rx.stats().rmt_ring_pending==128 && rx.stats().queue_drops==before+1);
+  for(unsigned i=0;i<128;++i)rx.poll_once();
+  for(unsigned i=0;i<128;++i)assert(sink.frames[first+i][0]==100+i);
+  // Long captures fill the byte arena first; no overwritten oldest capture.
+  for(unsigned round=0;round<4;++round){
+    const auto drops=rx.stats().queue_drops;
+    const auto at=captures.size();
+    for(unsigned i=0;i<9;++i)emit(512,100+i);
+    const auto pending=rx.stats().rmt_ring_pending;
+    assert(pending>=6 && pending<=7);
+    assert(rx.stats().queue_drops==drops+9-pending);
+    for(unsigned i=0;i<pending;++i)rx.poll_once();
+    for(unsigned i=0;i<pending;++i)assert(captures[at+i].durations[0]==100+i);
+  }
+  assert(rx.stats().rmt_ring_pending==0);
   assert(rx.stop()==ESP_OK);
   return 0;
 }

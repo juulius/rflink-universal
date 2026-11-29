@@ -55,13 +55,13 @@ class EspHomeNativeRxParity(unittest.TestCase):
         self.assertIn("rmt_symbols: 96", REFERENCE)
         self.assertIn("append_idle_termination_inplace", FILTER)
         self.assertIn("append_idle_termination_inplace(", RMT)
-        self.assertLess(RMT.index("xQueueSend(free_slots_,&event.slot,0)"),
+        self.assertLess(RMT.index("ring_.release_front()"),
                         RMT.index("append_idle_termination_inplace("))
         self.assertLess(RMT.index("filter_short_pulses_inplace("),
                         RMT.index("append_idle_termination_inplace("))
         isr = RMT.split("bool IRAM_ATTR RmtPulseRx::on_rx_done(", 1)[1].split("esp_err_t IRAM_ATTR RmtPulseRx::arm(", 1)[0]
         self.assertNotIn("append_idle_termination_inplace", isr)
-        self.assertIn("kCaptureSlots=3", (HAL / "include/rflink_rmt_rx.hpp").read_text("utf-8"))
+        self.assertIn("kRingSymbols=4096", (HAL / "include/rflink_rmt_rx.hpp").read_text("utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

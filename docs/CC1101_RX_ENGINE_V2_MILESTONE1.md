@@ -91,3 +91,8 @@ latency before callback entry and do not prove the first subsequent edge was
 accepted. A silent radio is not automatically broken. The two added timer reads
 have a small, unmeasured on-target cost. Host tests validate arithmetic and
 slot ownership only. See [physical receive A/B protocol](RX_PHYSICAL_VALIDATION.md).
+
+
+## Subsequent dynamic arena increment
+
+The historical three-slot descriptions above refer to the previous implementation. The new native 16 KiB ring reserves 512 contiguous symbols for the next driver receive and commits actual measured symbol counts for completed captures. The worker pins the oldest descriptor until the scratch copy is complete; no RF setting or decoder limit changes. See [buffering plan and acceptance](RX_BUFFERING_AND_FIFO_STREAM.md).

@@ -6,7 +6,7 @@
 #include "esp_err.h"
 #include "driver/rmt_rx.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
+#include "rflink_rmt_capture_ring.hpp"
 #include "rflink_rf_profiles.hpp"
 #include "rflink_rx_sink.hpp"
 
@@ -22,6 +22,12 @@ struct PulseStats {
   uint32_t captures=0;
   uint32_t symbols=0;
   uint32_t queue_drops=0;
+  uint32_t rmt_ring_capacity_bytes=16384;
+  uint32_t rmt_ring_pending=0;
+  uint32_t rmt_ring_used_bytes=0; // Includes current receive reservation and wrap padding.
+  uint32_t rmt_ring_peak_bytes=0;
+  uint32_t rmt_ring_peak_pending=0;
+  uint32_t rmt_ring_discarded_on_stop=0;
   // Boot-local ISR observations, including completions dropped before the worker.
   uint32_t rmt_callback_count=0;
   uint32_t rmt_rearm_success_count=0;
@@ -69,24 +75,23 @@ public:
 private:
   static bool IRAM_ATTR on_rx_done(rmt_channel_handle_t, const rmt_rx_done_event_data_t*, void*);
   esp_err_t IRAM_ATTR arm();
-  void release_queues();
   // Non-DMA RMT hardware memory stays 96 symbols. The receive target is a
   // separate host-owned buffer: 256 was repeatedly saturated on 433.92 MHz.
   // 512 is a conservative diagnostic increase; never claim it handles
   // arbitrarily long frames or silently forward a truncated capture.
   static constexpr size_t kMaxSymbols=512;
-  // One RMT-owned capture slot plus two slots for completed recordings.
-  // Bounded internal RAM, independent from PSRAM log/detail buffers.
-  static constexpr size_t kCaptureSlots=3;
-  rmt_symbol_word_t symbols_[kCaptureSlots][kMaxSymbols]{};
+  // Variable-size completed captures occupy only their measured symbols.
+  // A full contiguous receive reservation is always owned by the RMT driver.
+  static constexpr size_t kRingSymbols=4096;
+  static constexpr size_t kRingDescriptors=128;
+  static_assert(sizeof(rmt_symbol_word_t)==4);
+  rmt_symbol_word_t symbols_[kRingSymbols]{};
+  RmtCaptureRing<kRingSymbols,kMaxSymbols,kRingDescriptors> ring_{};
   // Keep scratch off the 8 KiB FreeRTOS RX worker stack. It is owned by the
   // receiver and never accessed by the ISR or HTTP task.
   std::array<int32_t,kMaxSymbols*2> scratch_{};
   rmt_channel_handle_t channel_=nullptr;
-  QueueHandle_t done_=nullptr;
-  QueueHandle_t free_slots_=nullptr;
-  // Accessed only at startup (after RMT disable) or in RMT on_recv_done ISR.
-  uint8_t active_slot_isr_=0;
+  uint32_t ring_discarded_on_stop_=0;
   // RMT hardware glitch filter, clamped to the actual RMT source clock.
   // The 30us RF pulse filter is applied separately after capture.
   uint32_t hardware_filter_ns_=0;
@@ -100,7 +105,7 @@ private:
   PulseStats stats_{};
   // The ESP32-S3 toolchain does not guarantee std::atomic<uint32_t> is
   // lock-free. Use a short SMP FreeRTOS spinlock, never the std::mutex in ISR.
-  // Both the ISR writer and task reader hold this same dedicated mux.
+  // Both the ISR writer and task reader hold this same dedicated mux for ring metadata and counters.
   mutable portMUX_TYPE queue_drop_mux_=portMUX_INITIALIZER_UNLOCKED;
   uint32_t queue_drops_isr_=0;
   uint32_t callback_count_isr_=0;

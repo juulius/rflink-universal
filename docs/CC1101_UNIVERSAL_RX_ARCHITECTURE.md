@@ -29,6 +29,10 @@ Every transport delivers immutable evidence to a separate framing/decoder engine
 - Bounded internal RAM, CPU, and PSRAM; per-radio drop counters, frame truncation markers and explicit reasons.
 - Firmware remains native ESP-IDF, with legacy ESPHome v0.6.6 strictly a source/reference.
 
+## Follow-up architecture experiment
+
+The synchronous bit receiver remains the active Experimental reference until a separate streaming FIFO transport is integrated and physically compared. The planned streaming experiment is protocol-independent only within a compatible RF profile. See [buffering and streaming design](RX_BUFFERING_AND_FIFO_STREAM.md). The 433 MHz dynamic arena is the first implementation increment; historical inventory below describes the preceding implementation.
+
 ## 1. Verified source inventory
 
 | Radio | Native v0.7 implementation | v0.6.6 reference | Unresolved |
