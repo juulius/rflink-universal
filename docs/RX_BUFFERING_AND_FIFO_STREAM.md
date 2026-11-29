@@ -60,8 +60,7 @@ copied ESPHome code.
 ## 868 MHz first streaming increment (source, not active)
 
 The bounded FIFO pump and native candidate adapter are implemented in
-`rflink_fifo_stream.hpp` and `rflink_fifo_stream_rx.cpp`. They are not
-instantiated or connected to the manager, web or decoder yet. This
+`rflink_fifo_stream.hpp` and `rflink_fifo_stream_rx.cpp`. They are not instantiated by boot, nor connected to the web or decoder yet. This
 separates deterministic byte transport validation from live scheduling.
 The adapter configures infinite length, no sync, CRC/whitening/Manchester
 disabled, GDO0 threshold output, and uses the existing SPI owner and
@@ -75,9 +74,29 @@ epoch runs preserve older bytes and drop newest on exhaustion. No
 protocol interpretation, RF proof or active firmware change. The
 104 us limit is a measured-service requirement; at default 200 kHz SPI
 or under bus contention it may be unattainable. Measure before enabling.
-The 16-byte threshold output is configured but its interrupt and dedicated
-worker scheduling are not yet wired. A host fixture tests synthetic
+The 16-byte threshold output is configured; its interrupt is not yet wired. See the worker increment below. A host fixture tests synthetic
 fragmentation, wrap, gaps, status races and faults.
+
+## Dedicated FIFO worker and manager lease (source, not active)
+
+The candidate now has an ordinary RadioManager profile, `stream_868_rx`,
+and explicit fail-closed start/stop dispatch. A boot-lifetime native
+adapter starts a dedicated FreeRTOS task (priority 6, 4 KiB stack) once,
+woken by an ESP timer task notification every 1 ms while receiving.
+The worker blocks between notifications; a timer callback does no SPI,
+logging or decoding. Coalesced wakes and worst service/poll gaps are
+counted. Timer notifications are not a real-time guarantee. A GPIO
+threshold interrupt is not wired yet and may be added only if measured
+service needs it. A mutex serializes lifecycle, SPI service, short pops
+and counter snapshots. On stop the pump is disabled before IDLE;
+pending wakeups cannot perform SPI. A failed pump stays stopped until
+explicit manager recovery. The new profile has no new TX preset; existing
+TX must restore the exact prior streaming profile after handover.
+
+The worker and manager route are compiled, but the boot transport does
+not offer them yet. Host tests cover routing, exclusive ownership,
+TX restoration and failure without fallback. No active firmware switch,
+new selector, log payload, physical timing proof or stable release.
 
 ## Remaining 868 MHz integration design
 

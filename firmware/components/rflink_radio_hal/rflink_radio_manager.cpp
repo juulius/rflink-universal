@@ -8,6 +8,8 @@ bool RadioManager::start_selected_rx(RadioId radio,const RfProfile& p) {
       return transport_.start_pulse_rx(radio,p);
     case RxTransport::gdo_sync:
       return transport_.start_sync_rx(radio,p);
+    case RxTransport::fifo_stream:
+      return transport_.start_stream_rx(radio,p);
     case RxTransport::gdo_serial:
       return false; // Historical placeholder: no UART RX hardware configured.
   }
@@ -21,6 +23,8 @@ bool RadioManager::stop_selected_rx(RadioId radio,const RfProfile& p) {
       return transport_.stop_pulse_rx(radio);
     case RxTransport::gdo_sync:
       return transport_.stop_sync_rx(radio);
+    case RxTransport::fifo_stream:
+      return transport_.stop_stream_rx(radio);
     case RxTransport::gdo_serial:
       return false;
   }
@@ -79,7 +83,10 @@ ManagerError RadioManager::start_receive(RadioId radio, RfProfileId profile_id) 
   const bool sync = p.rx_transport==RxTransport::gdo_sync &&
     radio==RadioId::rf86830 && profile_id==RfProfileId::sync_868_bench &&
     transport_.supports_sync_rx(radio,p);
-  if(!packet && !pulses && !sync)return st.last_error=ManagerError::unsupported_transport;
+  const bool stream=p.rx_transport==RxTransport::fifo_stream &&
+    radio==RadioId::rf86830 && profile_id==RfProfileId::stream_868_rx &&
+    transport_.supports_stream_rx(radio,p);
+  if(!packet && !pulses && !sync && !stream)return st.last_error=ManagerError::unsupported_transport;
   st.operation=RadioOperation::switching;
   if(!start_selected_rx(radio,p)) { st.operation=RadioOperation::fault; return st.last_error=ManagerError::driver_failure; }
   st.profile=profile_id;st.operation=RadioOperation::receiving;st.transitions++;return st.last_error=ManagerError::none;

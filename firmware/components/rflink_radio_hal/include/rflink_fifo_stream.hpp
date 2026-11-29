@@ -18,6 +18,7 @@ struct FifoStreamStats {
   uint32_t slow_status_pairs=0, queue_drops=0;
   uint32_t epoch=0, pending_bytes=0, peak_bytes=0;
   uint64_t max_poll_gap_us=0, max_service_us=0;
+  uint64_t worker_wakeups=0, worker_coalesced_wakeups=0;
   FifoStreamFault fault=FifoStreamFault::none;
   bool listening=false;
 };

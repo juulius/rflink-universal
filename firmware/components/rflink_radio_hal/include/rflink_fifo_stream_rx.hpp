@@ -1,19 +1,27 @@
 #pragma once
 #include "rflink_cc1101_spi.hpp"
 #include "rflink_fifo_stream.hpp"
+#include "rflink_rf_profiles.hpp"
+#include "esp_timer.h"
+#include "freertos/task.h"
+#include <mutex>
 
 namespace rflink {
-// Candidate hardware adapter. Not instantiated by the active firmware yet.
-// The RadioManager must hold exclusive radio ownership before start/stop;
-// the serialized RX worker is the only caller of poll/pop/stats.
+// Boot-lifetime candidate adapter; not instantiated by active firmware yet.
+// The manager holds exclusive radio ownership for start/stop. The dedicated
+// task performs SPI only while the pump is listening. A single mutex
+// serializes that task with lifecycle operations and short pop/snapshot calls.
+// No consumer callback, decoder, HTTP or log work runs on the FIFO task.
+// Construct in static storage only: the worker/timer persist across stops.
 class FifoStreamRx868 {
  public:
   explicit FifoStreamRx868(Cc1101SpiBus& bus):io_{bus},pump_(io_){}
-  esp_err_t start();
+  FifoStreamRx868(const FifoStreamRx868&)=delete;
+  FifoStreamRx868& operator=(const FifoStreamRx868&)=delete;
+  esp_err_t start(const RfProfile& profile);
   esp_err_t stop();
-  void poll_once(){pump_.poll();}
-  bool pop(FifoStreamChunk& out){return pump_.pop(out);}
-  FifoStreamStats stats() const{return pump_.stats();}
+  bool pop(FifoStreamChunk& out);
+  FifoStreamStats stats() const;
  private:
   struct Io {
     Cc1101SpiBus& bus;
@@ -22,6 +30,15 @@ class FifoStreamRx868 {
     bool read_state(uint8_t& out);
     bool read_bytes(uint8_t* out,size_t n);
   };
+  esp_err_t prepare_worker_locked();
+  static void timer_wake(void* context);
+  static void worker_entry(void* context);
+  void worker_loop();
+  mutable std::mutex mutex_;
+  TaskHandle_t worker_=nullptr;
+  esp_timer_handle_t timer_=nullptr;
+  bool timer_running_=false;
+  uint64_t wakeups_=0,coalesced_wakeups_=0;
   Io io_;
   FifoStreamPump<Io> pump_;
 };

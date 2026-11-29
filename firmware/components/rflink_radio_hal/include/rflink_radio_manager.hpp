@@ -72,6 +72,10 @@ public:
   }
   virtual bool start_sync_rx(RadioId, const RfProfile&) {return false;}
   virtual bool stop_sync_rx(RadioId) {return false;}
+  // Explicit opt-in only. No automatic fallback or transport hopping.
+  virtual bool supports_stream_rx(RadioId,const RfProfile&) const {return false;}
+  virtual bool start_stream_rx(RadioId,const RfProfile&) {return false;}
+  virtual bool stop_stream_rx(RadioId) {return false;}
   // No default fallback to packet/FIFO or pulse TX. Fail closed.
   virtual PhysicalTxResult transmit_uart(RadioId, const RfProfile&, const EncodedTxFrame&) {
     return {false, true, TxFailureStage::unsupported};
