@@ -25,7 +25,7 @@ jobs:
       RFLINK_RELEASE_TAG: firmware/v0.7.0-exp.1
     steps:
       - uses: actions/checkout@v4
-      - name: Compile actual opt-in synchronous bench branch (never publish or flash)
+      - name: Compile current Experimental streaming FIFO (never publish or flash)
         shell: bash
         run: |
           set -euo pipefail
@@ -36,10 +36,10 @@ jobs:
           python3 tools/generate_board_header.py --check
           python3 tools/preflight.py
           python3 tools/source_manifest.py --verify
-          # This is the only place CI enables the otherwise-OFF bench option.
+          # Explicitly verify the current Experimental selection.
           # Do not create an OTA/factory release or flash real radio hardware.
-          idf.py -B build-sync-868 -DRFLINK_ENABLE_SYNC_868_BENCH=ON build
+          idf.py -B build-sync-868 -DRFLINK_ENABLE_STREAM_868=ON build
           test -f build-sync-868/project_description.json
           test -f build-sync-868/rflink_universal.bin
-          grep -q RFLINK_ENABLE_SYNC_868_BENCH:BOOL=ON build-sync-868/CMakeCache.txt
-          echo "PASS: official ESP-IDF synchronous bench option compiled (NOT hardware tested)"
+          grep -q RFLINK_ENABLE_STREAM_868:BOOL=ON build-sync-868/CMakeCache.txt
+          echo "PASS: official ESP-IDF streaming FIFO option compiled (NOT hardware tested)"

@@ -78,3 +78,6 @@ Builder v0.6.12 passes the immutable release tag as `RFLINK_RELEASE_TAG` into th
 A downgrade is not the same as the bootloader's automatic OTA rollback. Data migrations, partition compatibility and anti-rollback eFuse restrictions can make an older firmware unsafe. Legacy ESPHome v0.6.6 is **not** supported by the native Radioactive OTA update API.
 
 **Release policy:** Never move or reuse tags, replace existing stable binaries, or declare a build hardware-validated based only on CI. Do not overwrite a working v0.6.6 device during prototype testing.
+
+
+Current source selects streaming FIFO on untagged main and new Experimental releases (`RFLINK_ENABLE_STREAM_868`). The earlier synchronous selection described above is historical for immutable older releases. RC/Stable keeps fixed FIFO pending physical acceptance. A conflicting old sync build cache must be cleared.

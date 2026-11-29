@@ -12,6 +12,8 @@ void rflink_install_console_capture();
 
 namespace rflink {class PacketRx868;}
 void rflink_set_rx_stats_provider(rflink::PacketRx868* receiver);
+namespace rflink {class FifoStreamRx868;}
+void rflink_set_fifo_stream_provider(rflink::FifoStreamRx868* receiver);
 
 namespace rflink {class OokPulseReceiver;}
 void rflink_set_ook_stats_providers(rflink::OokPulseReceiver* a, rflink::OokPulseReceiver* b);

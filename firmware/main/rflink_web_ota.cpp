@@ -1,4 +1,5 @@
 #include "rflink_packet_rx.hpp"
+#include "rflink_fifo_stream_rx.hpp"
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
 #include "rflink_sync_868_bench_rx.hpp"
 #include "rflink_sync868_replay.hpp"
@@ -61,6 +62,7 @@ static bool spi_bus_ready=false;
 static const rflink::Cc1101SpiBus* spi_provider=nullptr;
 static bool detected_radio[3]={false,false,false};
 static rflink::PacketRx868* rx_stats_provider=nullptr;
+static rflink::FifoStreamRx868* fifo_stream_provider=nullptr;
 static rflink::Sync868LiveDecoder* sync_live_provider=nullptr;
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
 static rflink::Cc1101Sync868BenchRx* sync_bench_provider=nullptr;
@@ -296,7 +298,15 @@ static std::string status_snapshot_json(){
 #endif
   // Experimental 868 RX uses GDO DATA+CLOCK. The packet/FIFO object
   // stays idle and must not make /api/status claim that 868 is offline.
-  bool current_868_listening=rx.listening;
+  const bool stream_868_build=
+#if defined(RFLINK_ENABLE_STREAM_868) && RFLINK_ENABLE_STREAM_868
+    true;
+#else
+    false;
+#endif
+  const auto stream_rx=radio_ready && fifo_stream_provider
+    ?fifo_stream_provider->stats():rflink::FifoStreamStats{};
+  bool current_868_listening=stream_868_build?stream_rx.listening:rx.listening;
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
   constexpr bool sync_868_build=true;
   if(radio_ready && sync_bench_provider)
@@ -395,7 +405,7 @@ static std::string status_snapshot_json(){
     (unsigned long)s0.ready_timeouts,(unsigned long)s1.ready_timeouts,(unsigned long)s2.ready_timeouts,
     (unsigned long)s0.transfer_errors,(unsigned long)s1.transfer_errors,(unsigned long)s2.transfer_errors,
     unsigned(m0.operation),unsigned(m1.operation),unsigned(m2.operation),unsigned(tx_stage),
-    sync_868_build?"false":"true",sync_868_build?"true":"false",
+    (sync_868_build || stream_868_build)?"false":"true",sync_868_build?"true":"false",
     current_868_listening?"true":"false", (unsigned long)rx.packets, (unsigned long)rx.fifo_overflows, (unsigned long)rx.spi_errors,
     (unsigned long)rx.recoveries, (unsigned long)rx.idle_rearms,
     unsigned(rx.last_marcstate),unsigned(rx.last_length),
@@ -458,6 +468,31 @@ static std::string status_snapshot_json(){
   // An unsynchronized board explicitly reports null, not a plausible fake date.
   if(!snapshot.empty() && snapshot.back()=='}'){
     snapshot.pop_back();
+    snapshot+=",\"rx868_stream_mode\":";
+    snapshot+=stream_868_build?"true":"false";
+    snapshot+=",\"rx868_stream\":";
+    if(stream_868_build){
+      snapshot+="{\"capacity_bytes\":16384"+std::string(",\"listening\":")+(stream_rx.listening?"true":"false")
+        +",\"bytes_read\":"+std::to_string(stream_rx.bytes_read)
+        +",\"bytes_popped\":"+std::to_string(stream_rx.bytes_popped)
+        +",\"dropped_bytes\":"+std::to_string(stream_rx.dropped_bytes)
+        +",\"discarded_bytes\":"+std::to_string(stream_rx.discarded_bytes)
+        +",\"chunks\":"+std::to_string(stream_rx.chunks)
+        +",\"gaps\":"+std::to_string(stream_rx.gaps)
+        +",\"overflows\":"+std::to_string(stream_rx.overflows)
+        +",\"io_errors\":"+std::to_string(stream_rx.io_errors)
+        +",\"unstable_status\":"+std::to_string(stream_rx.unstable_status)
+        +",\"slow_status_pairs\":"+std::to_string(stream_rx.slow_status_pairs)
+        +",\"queue_drops\":"+std::to_string(stream_rx.queue_drops)
+        +",\"epoch\":"+std::to_string(stream_rx.epoch)
+        +",\"pending_bytes\":"+std::to_string(stream_rx.pending_bytes)
+        +",\"peak_bytes\":"+std::to_string(stream_rx.peak_bytes)
+        +",\"max_poll_gap_us\":"+std::to_string(stream_rx.max_poll_gap_us)
+        +",\"max_service_us\":"+std::to_string(stream_rx.max_service_us)
+        +",\"worker_wakeups\":"+std::to_string(stream_rx.worker_wakeups)
+        +",\"worker_coalesced_wakeups\":"+std::to_string(stream_rx.worker_coalesced_wakeups)
+        +",\"fault\":"+std::to_string(unsigned(stream_rx.fault))+"}";
+    }else snapshot+="null";
     // Activity samples are read by the existing RX worker, not by HTTP.
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
     const auto& activity=sync_rx.activity;
@@ -2487,6 +2522,7 @@ bool rflink_start_web_ota(){
 }
 
 void rflink_set_rx_stats_provider(rflink::PacketRx868* receiver) { rx_stats_provider=receiver; }
+void rflink_set_fifo_stream_provider(rflink::FifoStreamRx868* receiver) { fifo_stream_provider=receiver; }
 void rflink_set_sync_868_live_provider(rflink::Sync868LiveDecoder* decoder) {
   sync_live_provider=decoder;
 }

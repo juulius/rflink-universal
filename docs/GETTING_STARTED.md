@@ -287,3 +287,6 @@ For the dynamic 433 MHz capture arena and the separate planned 868 MHz streaming
 The next 868 MHz continuous FIFO receiver is being developed in isolated increments. The first source increment implements safe byte acquisition and a bounded stream buffer, but does not change the receiver selected at boot. No configuration or flashing step is needed for this increment.
 
 The candidate streaming FIFO now also has an independent timer-notified worker and a manager route. It is not enabled at boot yet, so there is still no new user option or required flashing step.
+
+
+**Current Experimental receiver (source pending CI):** Streaming FIFO replaces the older DATA+CLOCK receiver at boot. In Diagnostics or Logs, select 868.30 MHz to see byte counts, overflow, ring use and service timings. Full CSV includes these counters. Bytes are drained for transport diagnostics only; the old synchronous capture controls are hidden. Keep a rollback image; do not interpret bytes as messages. RAW retention and hardware validation remain pending. RC/Stable keeps fixed packet FIFO.

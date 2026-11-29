@@ -8,6 +8,7 @@
 #include "rflink_cc1101_spi.hpp"
 #include "rflink_native_boot_guard.hpp"
 #include "rflink_packet_rx.hpp"
+#include "rflink_fifo_stream_rx.hpp"
 #include "rflink_sync_868_bench_rx.hpp"
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
 #include "rflink_sync868_live.hpp"
@@ -42,6 +43,12 @@
 #ifndef RFLINK_ENABLE_SYNC_868_BENCH
 #define RFLINK_ENABLE_SYNC_868_BENCH 0
 #endif
+#ifndef RFLINK_ENABLE_STREAM_868
+#define RFLINK_ENABLE_STREAM_868 0
+#endif
+#if RFLINK_ENABLE_STREAM_868 && RFLINK_ENABLE_SYNC_868_BENCH
+#error Only one 868 MHz RX transport can be active
+#endif
 namespace {
 static std::atomic<uint32_t> rx_worker_cycles{0};
 static uint32_t boot_uptime_ms(){return static_cast<uint32_t>(esp_timer_get_time()/1000);}
@@ -61,6 +68,7 @@ static void startup_memory_checkpoint(const char* stage) {
 }
 
 static rflink::PacketRx868* rx868=nullptr;
+static rflink::FifoStreamRx868* rx868stream=nullptr;
 static rflink::Cc1101Sync868BenchRx* rx868sync=nullptr;
 static rflink::OokPulseReceiver* ook433a=nullptr;
 static rflink::OokPulseReceiver* ook433b=nullptr;
@@ -463,16 +471,18 @@ static void log_probe_result(rflink::RadioId radio,const rflink::ProbeResult& p)
 }
 static rflink::RfProfileId receive_profile(rflink::RadioId id){
   return id==rflink::RadioId::rf86830
-    ? (rx868sync ? rflink::RfProfileId::sync_868_bench
-                 : rflink::RfProfileId::itho_868_packet)
+    ? (rx868stream ? rflink::RfProfileId::stream_868_rx :
+       (rx868sync ? rflink::RfProfileId::sync_868_bench
+                  : rflink::RfProfileId::itho_868_packet))
     : id==rflink::RadioId::rf43342
       ? rflink::RfProfileId::ook_43342_pulses
       : rflink::RfProfileId::ook_43392_pulses;
 }
 static bool receiver_listening(rflink::RadioId id){
   return id==rflink::RadioId::rf86830
-    ? (rx868sync ? rx868sync->stats().listening
-                 : (rx868 && rx868->stats().listening))
+    ? (rx868stream ? rx868stream->stats().listening :
+       (rx868sync ? rx868sync->stats().listening
+                  : (rx868 && rx868->stats().listening)))
     : id==rflink::RadioId::rf43342
       ? (ook433a && ook433a->stats().listening)
       : (ook433b && ook433b->stats().listening);
@@ -562,15 +572,15 @@ class NativePacketTransport final: public rflink::RadioTransport {
 public:
   explicit NativePacketTransport(rflink::PacketRx868& rx, rflink::OokPulseReceiver& a, rflink::OokPulseReceiver& b, rflink::Cc1101GdoUartTx& tx,
     rflink::Cc1101GdoRmtTx& rmt_tx,rflink::Cc1101PacketTx& packet_tx,
-    rflink::Cc1101Sync868BenchRx* sync_rx):
+    rflink::Cc1101Sync868BenchRx* sync_rx,rflink::FifoStreamRx868* stream_rx):
     rx_(rx),a_(a),b_(b),tx_(tx),rmt_tx_(rmt_tx),packet_tx_(packet_tx),
-    sync_rx_(sync_rx){}
+    sync_rx_(sync_rx),stream_rx_(stream_rx){}
   bool start_packet_rx(rflink::RadioId id,const rflink::RfProfile& p) override {
-    return id==rflink::RadioId::rf86830 && p.id==rflink::RfProfileId::itho_868_packet && rx_.start()==ESP_OK;
+    return !stream_rx_ && !sync_rx_ && id==rflink::RadioId::rf86830 && p.id==rflink::RfProfileId::itho_868_packet && rx_.start()==ESP_OK;
   }
   bool stop_packet_rx(rflink::RadioId id) override { return id==rflink::RadioId::rf86830 && rx_.stop()==ESP_OK; }
   bool supports_sync_rx(rflink::RadioId id,const rflink::RfProfile& p) const override {
-    return sync_rx_ && id==rflink::RadioId::rf86830 &&
+    return !stream_rx_ && sync_rx_ && id==rflink::RadioId::rf86830 &&
       p.id==rflink::RfProfileId::sync_868_bench;
   }
   bool start_sync_rx(rflink::RadioId id,const rflink::RfProfile& p) override {
@@ -578,6 +588,16 @@ public:
   }
   bool stop_sync_rx(rflink::RadioId id) override {
     return sync_rx_ && sync_rx_->stop(id)==ESP_OK;
+  }
+  bool supports_stream_rx(rflink::RadioId id,const rflink::RfProfile& p) const override {
+    return stream_rx_ && !sync_rx_ && id==rflink::RadioId::rf86830 &&
+      p.id==rflink::RfProfileId::stream_868_rx;
+  }
+  bool start_stream_rx(rflink::RadioId id,const rflink::RfProfile& p) override {
+    return supports_stream_rx(id,p) && stream_rx_->start(p)==ESP_OK;
+  }
+  bool stop_stream_rx(rflink::RadioId id) override {
+    return stream_rx_ && id==rflink::RadioId::rf86830 && stream_rx_->stop()==ESP_OK;
   }
   bool start_pulse_rx(rflink::RadioId id,const rflink::RfProfile& p) override {
     if (id==rflink::RadioId::rf43342) return a_.start(p)==ESP_OK;
@@ -601,6 +621,7 @@ public:
 private:rflink::PacketRx868& rx_; rflink::OokPulseReceiver& a_; rflink::OokPulseReceiver& b_;
   rflink::Cc1101GdoUartTx& tx_; rflink::Cc1101GdoRmtTx& rmt_tx_;rflink::Cc1101PacketTx& packet_tx_;
   rflink::Cc1101Sync868BenchRx* sync_rx_;
+  rflink::FifoStreamRx868* stream_rx_;
 };
 void radio_rx_task(void*) {
   // A 5 ms pdMS_TO_TICKS() conversion is ZERO at 100 Hz. vTaskDelay(0)
@@ -616,7 +637,20 @@ void radio_rx_task(void*) {
   uint32_t last_sync_bench_log_ms=last_recovery_ms;
 #endif
   while(true){
-    if(rx868sync)rx868sync->poll_once();
+    if(rx868stream){
+      // Diagnostic-only consumer: bounded work, never label bytes as packets.
+      // The dedicated high-priority FIFO task owns acquisition. The next
+      // increment replaces this drain with bounded raw evidence/framing.
+      rflink::FifoStreamChunk chunk{};
+      for(unsigned n=0;n<8 && rx868stream->pop(chunk);++n){}
+      const auto st=rx868stream->stats();
+      static uint32_t last_fault_epoch=0;
+      if(st.fault!=rflink::FifoStreamFault::none && st.epoch!=last_fault_epoch){
+        last_fault_epoch=st.epoch;
+        log_system_event(rflink::LogCode::rx_driver_error,rflink::RadioId::rf86830,
+                         rflink::LogSeverity::error,static_cast<int32_t>(st.fault));
+      }
+    }else if(rx868sync)rx868sync->poll_once();
     else if(rx868)rx868->poll_once();
     if(ook433a){ook433a->poll_once();finalize_433_capture();}
     if(ook433b){ook433b->poll_once();finalize_433_capture();}
@@ -835,7 +869,11 @@ extern "C" void app_main(void) {
 #else
   rx868sync=nullptr;
 #endif
-  static NativePacketTransport transport(packet_rx,ook_a,ook_b,uart_tx,rmt_tx,packet_tx,rx868sync);
+#if RFLINK_ENABLE_STREAM_868
+  static rflink::FifoStreamRx868 stream_rx(bus);
+  rx868stream=&stream_rx;
+#endif
+  static NativePacketTransport transport(packet_rx,ook_a,ook_b,uart_tx,rmt_tx,packet_tx,rx868sync,rx868stream);
   static rflink::RadioManager manager(transport);
   manager.set_tx_trace_observer(&log_tx_trace,&logs);
   rx_bus=&bus;rx_manager=&manager;
@@ -844,7 +882,10 @@ extern "C" void app_main(void) {
   rx868=&packet_rx;ook433a=&ook_a;ook433b=&ook_b;
   for(unsigned i=0;i<3;i++)manager.set_presence(static_cast<rflink::RadioId>(i),radio_detected[i],radio_detected[i]);
   rflink::crash_report_mark_boot_phase(rflink::BootPhase::starting_receivers);
-#if RFLINK_ENABLE_SYNC_868_BENCH
+#if RFLINK_ENABLE_STREAM_868
+  const auto rx868_error=manager.start_receive(rflink::RadioId::rf86830,
+                                               rflink::RfProfileId::stream_868_rx);
+#elif RFLINK_ENABLE_SYNC_868_BENCH
   const auto rx868_error=manager.start_receive(rflink::RadioId::rf86830,
                                                rflink::RfProfileId::sync_868_bench);
 #else
@@ -885,6 +926,7 @@ extern "C" void app_main(void) {
   rflink_set_radio_snapshot(spi_ok, radio_detected);
   rflink_set_spi_stats_provider(&bus);
   rflink_set_rx_stats_provider(&packet_rx);
+  rflink_set_fifo_stream_provider(rx868stream);
   rflink_set_decoder_stats_provider(&decoder);
   rflink_set_rx_worker_cycles_provider(&rx_worker_cycles);
   rflink_set_ook_stats_providers(&ook_a,&ook_b);
