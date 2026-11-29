@@ -213,6 +213,12 @@ esp_err_t Cc1101SpiBus::try_read_rx_activity(RadioId id,uint8_t* rssi,bool* carr
   if(e==ESP_OK){*rssi=raw;*carrier=(status&0x40)!=0;}
   return e;
 }
+esp_err_t Cc1101SpiBus::read_rx_fifo_status(RadioId id,uint8_t* rxbytes){
+  return read_status_register(id,kRxbytes,rxbytes);
+}
+esp_err_t Cc1101SpiBus::read_marcstate(RadioId id,uint8_t* marcstate){
+  return read_status_register(id,kMarcstate,marcstate);
+}
 esp_err_t Cc1101SpiBus::read_runtime_status(RadioId id, uint8_t* marcstate, uint8_t* rxbytes) {
   if (!marcstate || !rxbytes) return ESP_ERR_INVALID_ARG;
   esp_err_t e = read_status_register(id, kMarcstate, marcstate);
