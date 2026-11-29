@@ -12,14 +12,14 @@ HAL=ROOT/"firmware/components/rflink_radio_hal"
 MAIN=ROOT/"firmware/main"
 
 class FixedSyncBenchRouting(unittest.TestCase):
-    def test_experimental_boot_selects_sync_and_rc_stable_keep_fifo(self):
+    def test_experimental_boot_selects_stream_and_rc_stable_keep_fifo(self):
         cmake=(MAIN/"CMakeLists.txt").read_text()
         main=(MAIN/"main.cpp").read_text()
-        self.assertIn("option(RFLINK_ENABLE_SYNC_868_BENCH",cmake)
-        self.assertIn("set(RFLINK_SYNC_868_EXPECTED ON)",cmake)
-        self.assertIn("set(RFLINK_SYNC_868_EXPECTED OFF)",cmake)
+        self.assertIn("option(RFLINK_ENABLE_STREAM_868",cmake)
+        self.assertIn("set(RFLINK_STREAM_868_EXPECTED ON)",cmake)
+        self.assertIn("set(RFLINK_STREAM_868_EXPECTED OFF)",cmake)
         self.assertIn('RFLINK_RELEASE_TAG',cmake)
-        self.assertIn("RFLINK_ENABLE_SYNC_868_BENCH=1",cmake)
+        self.assertIn("RFLINK_ENABLE_STREAM_868=1",cmake)
         self.assertIn("use a clean build directory",cmake)
         self.assertIn("#define RFLINK_ENABLE_SYNC_868_BENCH 0",main)
         self.assertIn("#if RFLINK_ENABLE_SYNC_868_BENCH",main)
@@ -35,7 +35,7 @@ class FixedSyncBenchRouting(unittest.TestCase):
         web=(MAIN/"rflink_web_ota.cpp").read_text()
         self.assertIn("current_868_listening=sync_bench_provider->stats().listening",web)
         self.assertIn("rx868_sync_mode",web)
-        self.assertIn('sync_868_build?"false":"true"',web)
+        self.assertIn('(sync_868_build || stream_868_build)?"false":"true"',web)
         self.assertNotIn("RFLINK_ENABLE_SYNC_868_BENCH=1",(
             ROOT/"rflink_builder/server.py").read_text())
 

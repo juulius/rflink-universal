@@ -16,38 +16,27 @@ configure_file("${CMAKE_CURRENT_LIST_DIR}/rflink_native_ui_assets.hpp.in"
                "${CMAKE_CURRENT_BINARY_DIR}/rflink_native_ui_assets.hpp" @ONLY)
 target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
-# Active 868-MHz transport is selected by the actual immutable release
-# identity, not a UI label or a mutable runtime mode switch.
-# Development builds from main (no release tag) and immutable Experimental
-# firmware builds use the synchronous GDO DATA+CLOCK bench receiver.
-# RC and Stable builds retain the former FIFO receiver until on-board
-# synchronization, interrupt-load, RF-compatibility and TX restore are proven.
-set(RFLINK_SYNC_868_EXPECTED OFF)
+# Active 868-MHz transport is selected by immutable release identity.
+# Main/Experimental uses only continuous FIFO. RC/Stable retains fixed
+# packet FIFO until the physical gate. Historic sync code is not enabled.
+set(RFLINK_STREAM_868_EXPECTED OFF)
 if(NOT DEFINED ENV{RFLINK_RELEASE_TAG} OR "$ENV{RFLINK_RELEASE_TAG}" STREQUAL "")
-  set(RFLINK_SYNC_868_EXPECTED ON)
+  set(RFLINK_STREAM_868_EXPECTED ON)
 elseif("$ENV{RFLINK_RELEASE_TAG}" MATCHES "^firmware/v0[.]7[.]0-exp[.][1-9][0-9]*$")
-  set(RFLINK_SYNC_868_EXPECTED ON)
+  set(RFLINK_STREAM_868_EXPECTED ON)
 elseif("$ENV{RFLINK_RELEASE_TAG}" MATCHES "^firmware/v0[.]7[.]0-rc[.][1-9][0-9]*$" OR
        "$ENV{RFLINK_RELEASE_TAG}" STREQUAL "firmware/v0.7.0")
-  set(RFLINK_SYNC_868_EXPECTED OFF)
+  set(RFLINK_STREAM_868_EXPECTED OFF)
 else()
-  message(FATAL_ERROR "Unexpected RFLink release tag for synchronous 868 RX")
+  message(FATAL_ERROR "Unexpected RFLink release tag for 868 RX")
 endif()
-
-option(RFLINK_ENABLE_SYNC_868_BENCH
-       "Experimental fixed 868 GDO DATA+CLOCK receiver instead of 63-byte FIFO"
-       ${RFLINK_SYNC_868_EXPECTED})
-# Refuse stale CMake caches: an Experimental-labelled image must not quietly
-# contain the old FIFO receiver. Likewise RC/Stable must not inherit sync RX
-# from an older Experimental build directory.
-if(NOT RFLINK_ENABLE_SYNC_868_BENCH STREQUAL RFLINK_SYNC_868_EXPECTED)
-  message(FATAL_ERROR
-    "868 RX transport does not match release channel; use a clean build directory")
+option(RFLINK_ENABLE_STREAM_868 "Experimental continuous FIFO receiver" ${RFLINK_STREAM_868_EXPECTED})
+if(RFLINK_ENABLE_SYNC_868_BENCH OR NOT RFLINK_ENABLE_STREAM_868 STREQUAL RFLINK_STREAM_868_EXPECTED)
+  message(FATAL_ERROR "868 RX transport does not match release channel; use a clean build directory")
 endif()
-if(RFLINK_ENABLE_SYNC_868_BENCH)
-  target_compile_definitions(${COMPONENT_LIB} PRIVATE RFLINK_ENABLE_SYNC_868_BENCH=1)
-  message(WARNING "Experimental 868 synchronous DATA+CLOCK RX ENABLED; hardware still unverified")
+if(RFLINK_ENABLE_STREAM_868)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE RFLINK_ENABLE_STREAM_868=1)
+  message(WARNING "Experimental 868 streaming FIFO RX ENABLED; hardware still unverified")
 else()
   message(STATUS "868 MHz fixed FIFO RX selected for RC/Stable")
 endif()
-

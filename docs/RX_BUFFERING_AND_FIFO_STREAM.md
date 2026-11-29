@@ -142,3 +142,8 @@ https://www.ti.com/lit/ds/symlink/cc1101.pdf
   raw pulse consistency, RX rearm maximum, internal heap, Wi-Fi/OTA.
 - Streaming FIFO: separate implementation and board validation required.
   Do not change both reception methods in the same A/B comparison.
+
+
+## Experimental activation increment (source pending CI)
+
+Main/Experimental selects `RFLINK_ENABLE_STREAM_868` at CMake configure time. A stale enabled sync flag or wrong stream flag is rejected. Existing RC/Stable tags retain fixed packet FIFO. No runtime selector. The manager owns lifecycle/recovery and the existing worker consumes up to eight chunks per pass without retaining or interpreting bytes. `bytes_popped` means intentionally drained for diagnostics, not recognized messages. Status and full CSV include `rx868_stream_mode` and the `rx868_stream` object; the Logviewer and Diagnostics display it and hide obsolete sync recording controls for streaming firmware. Raw evidence integration is a separate next increment. Validate actual service timing, Wi-Fi/OTA and internal RAM before deployment. Historical sync code remains in source during the transition for regression tests; not enabled in new release builds.

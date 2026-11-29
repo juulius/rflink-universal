@@ -8,7 +8,20 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 Target: dynamic RMT capture on both 433 MHz radios and continuous FIFO streaming on 868 MHz. The streaming transport foundation is implemented in source, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
 
-## 868 MHz streaming FIFO worker and manager contract — source
+## 868 MHz streaming FIFO activation — source, CI and hardware pending
+
+Main/Experimental now selects the streaming profile at build time. The
+RadioManager exclusively starts/stops it and restores the same profile
+after TX. RC/Stable retains fixed packet FIFO. Historical DATA+CLOCK
+routes are not enabled in release builds of this source. The existing
+RX worker drains at most eight 32-byte chunks per pass for diagnostic
+purposes only; no RAW retention or message decoding yet. The full CSV
+status snapshot and native Logviewer/Diagnostics expose stream health,
+timing, queue occupancy and faults. Board timing and internal RAM
+headroom are not yet verified. No stable promotion or flashing.
+The sections below describing previous activation are historical.
+
+## 868 MHz streaming FIFO worker and manager contract — historical source increment
 
 A dedicated 1 ms timer-notified worker and an exclusive RadioManager
 profile route are implemented. The native boot transport does not yet

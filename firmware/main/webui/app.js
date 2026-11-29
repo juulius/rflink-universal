@@ -244,6 +244,21 @@ function renderReceiverEvidence(){
     '. Matching does not save or authorize a device.';
   $('diag-rx433-summary').textContent=details.join(' · ')+' · '+userInfo;
   const prefix=Number(s.decode_unknown_prefix),unrecognized=Number(s.decode_unknown_payload);
+  $('sync868-panel').hidden=s.rx868_stream_mode===true;
+  if(s.rx868_stream_mode===true){
+    const r=s.rx868_stream||{};
+    $('diag-rx868-summary').textContent='868.30 MHz · Streaming FIFO (Experimental): '+
+      (r.listening?'Listening':'Not listening')+' · '+fmt(r.bytes_read)+' bytes read · '+
+      fmt(r.bytes_popped)+' bytes drained for diagnostics (not retained) · '+
+      fmt(r.pending_bytes)+' / '+fmt(r.capacity_bytes)+' bytes pending · peak '+fmt(r.peak_bytes)+
+      ' · '+fmt(r.overflows)+' overflows · '+fmt(r.dropped_bytes)+' ring loss bytes · '+
+      fmt(r.discarded_bytes)+' suspect bytes discarded · '+fmt(r.io_errors)+' I/O faults · '+
+      fmt(r.unstable_status)+' unstable status attempts · '+fmt(r.slow_status_pairs)+' slow status pairs · '+
+      fmt(r.gaps)+' epoch boundaries · max service '+fmt(r.max_service_us)+' µs · max poll gap '+
+      fmt(r.max_poll_gap_us)+' µs · '+fmt(r.worker_coalesced_wakeups)+' coalesced wakes · fault '+fmt(r.fault)+
+      '. Byte acquisition only; no RAW retention or message decoding yet.';
+    return;
+  }
   if(s.rx868_sync_mode===true){
     $('diag-rx868-summary').textContent='868.30 MHz · synchronous DATA+CLOCK (Experimental): '+
       fmt(s.rx868_sync_edges)+' sampled clock bits · '+
@@ -293,13 +308,13 @@ function renderLogCaptureDiagnostics(){
   const node=$('log-capture-diagnostics');
   const selected=$('log-radio').value;
   const radioView=logSource==='radio'||logSource==='all';
-  const syncView=radioView&&selected==='2'&&lastStatus?.rx868_sync_mode===true;
+  const syncView=radioView&&selected==='2'&&(lastStatus?.rx868_sync_mode===true||lastStatus?.rx868_stream_mode===true);
   const inspect=radioView&&(selected==='0'||selected==='1');
   node.hidden=!(inspect||syncView);
   if(syncView){
     // Reuse boot-total receiver telemetry; no extra log rows or API polling.
     node.textContent=$('diag-rx868-summary').textContent+
-      ' · Live activity, refreshed with device status; separate from the frozen RAW recording.';
+      (lastStatus?.rx868_stream_mode===true?' · Live stream diagnostics, refreshed with device status.':' · Live activity, refreshed with device status; separate from the frozen RAW recording.');
     return;
   }
   if(!inspect)return;
@@ -1059,7 +1074,7 @@ for(const button of document.querySelectorAll('[data-log-source]'))button.addEve
   refreshLogs();
 });
 $('log-radio').addEventListener('change',()=>{
-  if($('log-radio').value==='2')$('sync868-panel').open=true;
+  if($('log-radio').value==='2'&&lastStatus?.rx868_stream_mode!==true)$('sync868-panel').open=true;
   resetLogPages();
   auditUi('log_radio',Number($('log-radio').value)+1||0);
   renderLogCaptureDiagnostics();refreshLogs();
@@ -1526,7 +1541,7 @@ for(const button of document.querySelectorAll('[data-radio-log]')){
       tab.setAttribute('aria-pressed',String(active));
     }
     $('log-radio').value=button.dataset.radioLog;
-    if(button.dataset.radioLog==='2')$('sync868-panel').open=true;
+    if(button.dataset.radioLog==='2'&&lastStatus?.rx868_stream_mode!==true)$('sync868-panel').open=true;
     $('log-noise').checked=true;
     showPage('logs');
   });
@@ -1769,7 +1784,7 @@ async function tick(){
   await refreshStatus();
   if(currentPage==='status')refreshEvents();
   if(currentPage==='logs'&&logPageCursors.length===1&&!logLivePaused)refreshLogs();
-  if(currentPage==='logs'&&$('sync868-panel').open&&$('sync868-key').value){
+  if(currentPage==='logs'&&lastStatus?.rx868_stream_mode!==true&&$('sync868-panel').open&&$('sync868-key').value){
     refreshSync868();pollSync868Replay();
   }
   if(currentPage==='diagnostics'){refreshHistory();pollConsole();}

@@ -42,14 +42,14 @@ class Sync868ChannelSelection(unittest.TestCase):
             env["RFLINK_RELEASE_TAG"] = tag
         cmd = ["cmake", "-S", str(self.root), "-B", str(self.root/build)]
         if explicit is not None:
-            cmd.append("-DRFLINK_ENABLE_SYNC_868_BENCH=" + explicit)
+            cmd.append("-DRFLINK_ENABLE_STREAM_868=" + explicit)
         result = subprocess.run(cmd, capture_output=True, text=True, env=env,
                                 timeout=35, check=False)
         if expected:
             self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
             cache = (self.root/build/"CMakeCache.txt").read_text()
             expected_flag = (
-                "RFLINK_ENABLE_SYNC_868_BENCH:BOOL=" +
+                "RFLINK_ENABLE_STREAM_868:BOOL=" +
                 ("ON" if tag is None or "-exp." in tag else "OFF")
             )
             self.assertIn(expected_flag, cache)
@@ -58,7 +58,7 @@ class Sync868ChannelSelection(unittest.TestCase):
             self.assertIn("868 RX transport does not match release channel",
                           result.stdout+result.stderr)
 
-    def test_untagged_main_and_experimental_default_to_sync(self):
+    def test_untagged_main_and_experimental_default_to_stream(self):
         self.configure()
         self.configure("firmware/v0.7.0-exp.1", build="exp1")
         self.configure("firmware/v0.7.0-exp.57", build="exp57")
