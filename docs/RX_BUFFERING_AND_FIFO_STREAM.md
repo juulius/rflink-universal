@@ -57,7 +57,29 @@ The former 8 KiB shared variable-length arena and default receive_symbols=192
 are separate constraints. This is an independent implementation, not
 copied ESPHome code.
 
-## 868 MHz next increment (design only; not active)
+## 868 MHz first streaming increment (source, not active)
+
+The bounded FIFO pump and native candidate adapter are implemented in
+`rflink_fifo_stream.hpp` and `rflink_fifo_stream_rx.cpp`. They are not
+instantiated or connected to the manager, web or decoder yet. This
+separates deterministic byte transport validation from live scheduling.
+The adapter configures infinite length, no sync, CRC/whitening/Manchester
+disabled, GDO0 threshold output, and uses the existing SPI owner and
+verified RX entry. The pump reads two matching RXBYTES values within
+104 us (nominal 38.4 kbit/s), caps retries at eight and bursts at two
+per service, and leaves one hardware byte behind. A slow or unstable
+status pair is counted and does not authorize a read. Post-read overflow
+or status faults discard the suspect burst and stop the pump; the manager
+will own recovery in the next increment. A 16 KiB ring and 32 variable
+epoch runs preserve older bytes and drop newest on exhaustion. No
+protocol interpretation, RF proof or active firmware change. The
+104 us limit is a measured-service requirement; at default 200 kHz SPI
+or under bus contention it may be unattainable. Measure before enabling.
+The 16-byte threshold output is configured but its interrupt and dedicated
+worker scheduling are not yet wired. A host fixture tests synthetic
+fragmentation, wrap, gaps, status races and faults.
+
+## Remaining 868 MHz integration design
 
 Implement a separate experimental continuous FIFO transport under the
 existing RadioManager. Keep the current synchronous and fixed FIFO

@@ -48,6 +48,9 @@ class Cc1101SpiBus final {
   ProbeResult boot_reset_and_probe(RadioId id);
   // Non-invasive identity read: never resets the modem or mutates the runtime mode.
   esp_err_t read_identity(RadioId id,uint8_t* partnum,uint8_t* version);
+  // Separate rapid status reads for the bounded streaming FIFO pump.
+  esp_err_t read_rx_fifo_status(RadioId id,uint8_t* rxbytes);
+  esp_err_t read_marcstate(RadioId id,uint8_t* marcstate);
   esp_err_t read_runtime_status(RadioId id, uint8_t* marcstate, uint8_t* rxbytes);
   // Best-effort read-only FREQEST/LQI/RSSI snapshot after an RX FIFO read.
   // Not a valid CRC test when packet-mode CRC is disabled.

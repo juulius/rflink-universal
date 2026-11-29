@@ -282,3 +282,6 @@ A decoder match is separate from RFLink's native protocol verdict. Show model an
 
 
 For the dynamic 433 MHz capture arena and the separate planned 868 MHz streaming FIFO experiment, see [RX buffering and streaming](RX_BUFFERING_AND_FIFO_STREAM.md). The normal full CSV includes per-radio queue capacity, pending captures, peak use and drops. A larger queue does not remove the individual capture limit or prove RF reception.
+
+
+The next 868 MHz continuous FIFO receiver is being developed in isolated increments. The first source increment implements safe byte acquisition and a bounded stream buffer, but does not change the receiver selected at boot. No configuration or flashing step is needed for this increment.

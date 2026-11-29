@@ -6,7 +6,13 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 ## RX architecture decision — one maintained path per radio
 
-Target: dynamic RMT capture on both 433 MHz radios and continuous FIFO streaming on 868 MHz. Streaming is still a design, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
+Target: dynamic RMT capture on both 433 MHz radios and continuous FIFO streaming on 868 MHz. The streaming transport foundation is implemented in source, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
+
+## 868 MHz streaming FIFO foundation — source implementation
+
+The bounded 16 KiB FIFO stream buffer, safe status/burst pump and native
+CC1101 adapter are implemented but not instantiated in live firmware.
+No active receiver, TX, decoder or log change. See [RX buffering and streaming](RX_BUFFERING_AND_FIFO_STREAM.md). Host/ESP-IDF CI and dedicated worker, RadioManager integration, RAW evidence and physical validation remain required.
 
 ## Dynamic 433 MHz RX arena — source implementation
 
