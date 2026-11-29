@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include "esp_attr.h"
 
 namespace rflink {
 struct RmtCaptureDescriptor {
@@ -18,12 +17,15 @@ class RmtCaptureRing {
   static_assert(Descriptors && !(Descriptors&(Descriptors-1)));
  public:
   void reset(){active_=0;head_=0;count_=0;}
-  uint32_t IRAM_ATTR active_index() const{return active_&(ArenaSymbols-1);}
+  // Force ISR helpers into their IRAM_ATTR callers rather than generating
+  // separate template COMDAT IRAM sections. Xtensa literal pools for the
+  // latter can fail with l32r relocation errors at the final link.
+  __attribute__((always_inline)) inline uint32_t active_index() const{return active_&(ArenaSymbols-1);}
   uint32_t pending() const{return count_;}
   uint32_t used_symbols() const{return count_?active_+MaxSymbols-positions_[head_]:MaxSymbols;}
   uint32_t peak_symbols() const{return peak_symbols_;}
   uint32_t peak_pending() const{return peak_pending_;}
-  bool IRAM_ATTR commit(uint32_t symbols){
+  __attribute__((always_inline)) inline bool commit(uint32_t symbols){
     if(!symbols || symbols>MaxSymbols || count_==Descriptors)return false;
     uint32_t candidate=active_+symbols;
     const uint32_t physical=candidate&(ArenaSymbols-1);
