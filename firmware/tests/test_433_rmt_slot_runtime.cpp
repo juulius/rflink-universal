@@ -107,7 +107,7 @@ int main(){
   assert(captures[0].symbols==2 && captures[0].stage==0);
   assert(captures[0].durations[0]==100 && captures[0].durations[1]==-200);
   for(unsigned i=0;i<3;++i){
-    assert(sink.frames[i].size()==5 && sink.frames[i][0]==100*(i+1));
+    assert(sink.frames[i].size()==5 && sink.frames[i][0]==static_cast<int32_t>(100*(i+1)));
     assert(sink.frames[i].back()==5000);
   }
   assert(rx.stats().forwarded_frames==3);
@@ -180,7 +180,7 @@ int main(){
   for(unsigned i=0;i<129;++i)emit(2,100+i);
   assert(rx.stats().rmt_ring_pending==128 && rx.stats().queue_drops==before+1);
   for(unsigned i=0;i<128;++i)rx.poll_once();
-  for(unsigned i=0;i<128;++i)assert(sink.frames[first+i][0]==100+i);
+  for(unsigned i=0;i<128;++i)assert(sink.frames[first+i][0]==static_cast<int32_t>(100+i));
   // Long captures fill the byte arena first; no overwritten oldest capture.
   for(unsigned round=0;round<4;++round){
     const auto drops=rx.stats().queue_drops;
@@ -190,7 +190,7 @@ int main(){
     assert(pending>=6 && pending<=7);
     assert(rx.stats().queue_drops==drops+9-pending);
     for(unsigned i=0;i<pending;++i)rx.poll_once();
-    for(unsigned i=0;i<pending;++i)assert(captures[at+i].durations[0]==100+i);
+    for(unsigned i=0;i<pending;++i)assert(captures[at+i].durations[0]==static_cast<int32_t>(100+i));
   }
   assert(rx.stats().rmt_ring_pending==0);
   assert(rx.stop()==ESP_OK);

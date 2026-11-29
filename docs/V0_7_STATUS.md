@@ -4,6 +4,10 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 # RFLink Universal v0.7 Radioactive — implementation status
 
+## RX architecture decision — one maintained path per radio
+
+Target: dynamic RMT capture on both 433 MHz radios and continuous FIFO streaming on 868 MHz. Streaming is still a design, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
+
 ## Dynamic 433 MHz RX arena — source implementation
 
 Each RMT receiver uses a 16 KiB symbol arena with up to 128 completed capture descriptors instead of three fixed 512-symbol slots. Each capture still has a 512-symbol maximum, including the contiguous active reservation. Short captures consume their actual length. Oldest pending data stays pinned until copied; on insufficient space or descriptors the newest capture is dropped and counted. The status/full CSV report occupancy, peak occupancy and captures discarded at stop. No RF register, filtering, TX or 868 transport change. Host/ESP-IDF and hardware acceptance pending. See [RX buffering and streaming plan](RX_BUFFERING_AND_FIFO_STREAM.md).

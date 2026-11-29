@@ -4,6 +4,10 @@
 **Target:** native ESP-IDF v0.7, ESP32-S3 N16R8, three CC1101s.  
 **Date:** 2026-11-16; architecture decision updated 2026-11-17. **Tracking roadmap:** [#163](https://github.com/juulius/rflink-universal/issues/163).
 
+## Current decision supersedes the historical proposal
+
+See [RX buffering and streaming](RX_BUFFERING_AND_FIFO_STREAM.md) for the current target: dynamic RMT on both 433 MHz radios and one continuous FIFO streaming path on 868 MHz. The older synchronous DATA+CLOCK plan below is historical, not a second long-term active receiver. Keep older implementations reproducible in Git/releases and retire superseded live paths only after replacement validation. Shared codecs and historical offline replay remain supported.
+
 ## Overview: what this means for users
 
 RFLink should listen to as many **compatible** wireless protocols as the existing radios physically support, including unknown messages and different payload lengths. A new decoder should not require rewriting the radio driver. We will preserve the working receiver as a rollback image while developing one continuous fixed-profile 868 MHz synchronous-bit receiver, gated by physical validation.

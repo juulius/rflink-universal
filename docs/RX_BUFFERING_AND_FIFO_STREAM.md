@@ -5,6 +5,27 @@ change CC1101 registers, RMT resolution, 96-symbol hardware memory,
 30 us filter, 5 ms idle, 512-symbol individual capture limit or TX.
 No board wiring change. Keep the previous firmware for A/B testing.
 
+## Architecture decision: one active receive path per radio
+
+The target is RMT pulse capture on both 433 MHz radios and continuous
+FIFO streaming on 868 MHz. Keep common framing, diagnostics and decoders;
+transport differences are internal to RadioManager. Do not maintain older
+RX transports as alternate runtime options or automatic fallbacks. Preserve
+their exact source and firmware in immutable Git commits and releases
+(including the archived v0.6.6 reference). The pre-arena native baseline is
+commit `0ae8957995b9410caadcc3aaf274e5658123aebb`. Preserve existing release
+rebuild/rollback capability and historical CSV/RAW replay compatibility.
+
+Retirement is a separate explicit gate: implement and validate the replacement,
+then remove superseded transport-specific live code, compile flags, routes,
+and obsolete tests/documentation from the current firmware; do not remove
+shared codecs, TX support, recovery/OTA or offline replay. Keep the active
+synchronous Experimental receiver and fixed FIFO RC/Stable policy intact
+until the streaming replacement has passed the corresponding physical and
+release gates. No automatic promotion or flashing. This decision supersedes
+the previous long-term synchronous DATA+CLOCK target; its measurement results
+remain useful. Streaming FIFO is not yet implemented or proven.
+
 ## 433 MHz dynamic arena (implemented in source)
 
 Each radio has 16 KiB of internal symbol memory and 128 descriptors.
@@ -40,7 +61,7 @@ copied ESPHome code.
 
 Implement a separate experimental continuous FIFO transport under the
 existing RadioManager. Keep the current synchronous and fixed FIFO
-receivers as reference/rollback. Do not time-share automatically.
+receivers temporarily during validation, then retire their live paths as described above. Do not time-share automatically.
 Use one candidate 868.30 MHz 2-FSK profile, nominal 38.4 ksymbols/s,
 packet format FIFO, infinite length, CRC/whitening/Manchester and
 hardware sync disabled. Exact register readback and on-air behavior
