@@ -26,6 +26,7 @@ struct FifoStreamChunk {
   uint32_t epoch=0;
   uint64_t offset=0;
   size_t size=0;
+  bool carrier_sample=false; // GPIO level near SPI read, not a byte-level RF timestamp.
   std::array<uint8_t,32> bytes{};
 };
 
@@ -35,23 +36,23 @@ struct FifoStreamChunk {
 template<size_t Capacity=16384,size_t Runs=32>
 class FifoStreamBuffer {
   static_assert(Capacity>=32 && Runs>0);
-  struct Run {uint32_t epoch;uint64_t offset;size_t size;};
+  struct Run {uint32_t epoch;uint64_t offset;size_t size;bool carrier_sample;};
  public:
   void boundary(){++epoch_; offset_=0;}
   uint32_t epoch() const{return epoch_;}
   size_t used() const{return used_;}
-  bool append(const uint8_t* data,size_t n){
+  bool append(const uint8_t* data,size_t n,bool carrier_sample=false){
     if(!data || !n || n>32 || n>Capacity-used_)return false;
     const size_t last=(head_+count_+Runs-1)%Runs;
     const bool merge=count_ && runs_[last].epoch==epoch_ &&
-      runs_[last].offset+runs_[last].size==offset_;
+      runs_[last].offset+runs_[last].size==offset_ && runs_[last].carrier_sample==carrier_sample;
     if(!merge && count_==Runs)return false;
     const size_t first=std::min(n,Capacity-write_);
     std::memcpy(bytes_.data()+write_,data,first);
     if(n>first)std::memcpy(bytes_.data(),data+first,n-first);
     write_=(write_+n)%Capacity;used_+=n;
     if(merge)runs_[last].size+=n;
-    else {runs_[(head_+count_)%Runs]={epoch_,offset_,n};++count_;}
+    else {runs_[(head_+count_)%Runs]={epoch_,offset_,n,carrier_sample};++count_;}
     offset_+=n;
     return true;
   }
@@ -59,7 +60,7 @@ class FifoStreamBuffer {
     if(!count_)return false;
     Run& r=runs_[head_];
     const size_t n=std::min(r.size,out.bytes.size());
-    out.epoch=r.epoch;out.offset=r.offset;out.size=n;
+    out.epoch=r.epoch;out.offset=r.offset;out.size=n;out.carrier_sample=r.carrier_sample;
     const size_t first=std::min(n,Capacity-read_);
     std::memcpy(out.bytes.data(),bytes_.data()+read_,first);
     if(n>first)std::memcpy(out.bytes.data()+first,bytes_.data(),n-first);
@@ -164,7 +165,7 @@ class FifoStreamPump {
       if(!check_count(after) || !check_state()){
         s_.discarded_bytes+=n;return;
       }
-      if(!buffer_.append(bytes,n)){
+      if(!buffer_.append(bytes,n,io_.carrier_high())){
         s_.dropped_bytes+=n;++s_.queue_drops;boundary();
       }else ++s_.chunks;
       occupancy();

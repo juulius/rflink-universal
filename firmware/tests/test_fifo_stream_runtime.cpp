@@ -9,6 +9,7 @@ struct Fake {
   bool count_ok=true,read_ok=true,overflow_after=false;
   std::deque<uint8_t> fifo,counts;
   std::vector<size_t> reads;
+  bool carrier_high(){return false;}
   uint64_t now_us(){return time;}
   bool read_state(uint8_t& v){time+=step;v=state;return true;}
   bool read_count(uint8_t& v){

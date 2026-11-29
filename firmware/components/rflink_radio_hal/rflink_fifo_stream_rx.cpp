@@ -1,6 +1,7 @@
 #include "rflink_fifo_stream_rx.hpp"
 #include "rflink_rf_profiles.hpp"
 #include "esp_timer.h"
+#include "driver/gpio.h"
 
 namespace rflink {
 namespace {
@@ -10,6 +11,9 @@ uint64_t FifoStreamRx868::Io::now_us(){return static_cast<uint64_t>(esp_timer_ge
 bool FifoStreamRx868::Io::read_count(uint8_t& out){return bus.read_rx_fifo_status(kRadio,&out)==ESP_OK;}
 bool FifoStreamRx868::Io::read_state(uint8_t& out){return bus.read_marcstate(kRadio,&out)==ESP_OK;}
 bool FifoStreamRx868::Io::read_bytes(uint8_t* out,size_t n){return bus.read_rx_fifo(kRadio,out,n)==ESP_OK;}
+bool FifoStreamRx868::Io::carrier_high(){
+  return gpio_get_level(static_cast<gpio_num_t>(kRadioPins[2].gdo2))!=0;
+}
 // Periodic wakeups are generated in the ESP timer task, not in an ISR.
 // The threshold GPIO output is reserved for a later measured refinement.
 void FifoStreamRx868::timer_wake(void* context){
@@ -75,6 +79,9 @@ esp_err_t FifoStreamRx868::start(const RfProfile& profile){
     if((state&0x1f)==0x01)break;
   }while(io_.now_us()<deadline);
   if((state&0x1f)!=0x01)return ESP_ERR_TIMEOUT;
+  // GDO2 is carrier sense for this profile; input only before modem output.
+  const auto carrier_pin=static_cast<gpio_num_t>(kRadioPins[2].gdo2);
+  if((e=gpio_set_direction(carrier_pin,GPIO_MODE_INPUT))!=ESP_OK)return e;
   const auto f=cc1101_frequency_word(profile.frequency_hz);
   const RegisterSetting freq[]={{0x0d,uint8_t(f>>16)},{0x0e,uint8_t(f>>8)},{0x0f,uint8_t(f)}};
   auto install=[&](const RegisterSetting& r){

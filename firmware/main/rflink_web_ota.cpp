@@ -691,6 +691,7 @@ static const char* log_code_name(uint16_t code){
     case rflink::LogCode::rx868_sync_ramses_valid: return "868 RAMSES-II checksum-valid candidate";
     case rflink::LogCode::rx868_sync_queue_loss: return "868 decoder queue dropped bit blocks";
     case rflink::LogCode::rx868_sync_raw_candidate: return "868 RAW preamble candidate (unverified)";
+    case rflink::LogCode::rx868_fifo_stream_raw: return "868 streaming FIFO RAW window (unverified)";
     case rflink::LogCode::rx868_carrier_raw: return "868 RAW carrier window (unverified)";
     case rflink::LogCode::rx868_carrier_period: return "868 sampled carrier activity (unclassified)";
   }
@@ -782,6 +783,9 @@ static bool valid_rf_detail_size(const rflink::DetailSnapshot& detail,
                                 const rflink::RfDetailMeta& meta,bool clocked){
   const bool pulses=detail.format==rflink::DetailFormat::pulses;
   const size_t expected=sizeof(meta)+size_t(meta.count)*(pulses?4u:1u);
+  if(detail.format==rflink::DetailFormat::fifo_stream)
+    return clocked && meta.count>0 && meta.count<=384 &&
+      detail.size==expected+sizeof(rflink::FifoRawMeta);
   const bool carrier=detail.format==rflink::DetailFormat::carrier_bits;
   if(carrier && (!clocked || !meta.count || meta.count>384))return false;
   if(clocked && !carrier && (pulses || meta.count!=63))return false;
@@ -821,6 +825,15 @@ static std::string carrier_context_json(const rflink::DetailSnapshot& detail,
     ",\"last_burst\":"+(c.carrier_samples?std::to_string(c.last_burst):std::string("null"))+"}";
 }
 
+static std::string fifo_stream_meta_json(const rflink::DetailSnapshot& d,const rflink::RfDetailMeta& meta){
+  rflink::FifoRawMeta m{};
+  std::memcpy(&m,d.bytes.data()+sizeof(meta)+meta.count,sizeof(m));
+  return std::string("\"stream_epoch\":")+std::to_string(m.epoch)+
+    ",\"stream_offset\":"+std::to_string(m.offset)+
+    ",\"trigger_offset\":"+std::to_string(m.trigger_offset)+
+    ",\"incomplete\":"+(m.incomplete?"true":"false")+
+    ",\"time_basis\":\"consumer_uptime\"";
+}
 static esp_err_t raw_capture_get(httpd_req_t* req) {
   uint64_t radio=UINT64_MAX,sequence=0;
   if(!log_u64_param(req,"radio",&radio) ||
@@ -863,7 +876,8 @@ static esp_err_t raw_capture_get(httpd_req_t* req) {
     if(detail->size<sizeof(meta) ||
        (detail->format!=rflink::DetailFormat::pulses &&
         detail->format!=rflink::DetailFormat::packet &&
-        detail->format!=rflink::DetailFormat::carrier_bits)){
+        detail->format!=rflink::DetailFormat::carrier_bits &&
+        detail->format!=rflink::DetailFormat::fifo_stream)){
       heap_caps_free(detail);
       return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"Invalid RF detail");
     }
@@ -882,12 +896,14 @@ static esp_err_t raw_capture_get(httpd_req_t* req) {
       static_cast<unsigned long>(meta.uptime_ms),
       static_cast<unsigned long>(meta.frequency_hz),unsigned(meta.count),
       static_cast<unsigned long>(meta.hash),
-      requested_sync?(detail->format==rflink::DetailFormat::carrier_bits?"carrier_bits_hex":"clocked_bits_hex"):
+      requested_sync?(detail->format==rflink::DetailFormat::fifo_stream?"fifo_stream_hex":detail->format==rflink::DetailFormat::carrier_bits?"carrier_bits_hex":"clocked_bits_hex"):
       detail->format==rflink::DetailFormat::pulses?"signed_pulses_us":"fifo_bytes_hex");
     result=head;
     const auto observation=signal_observation_json(*detail,meta,requested_sync);
     if(!observation.empty())result+="\"observation\":"+observation+",";
-    if(requested_sync){
+    if(detail->format==rflink::DetailFormat::fifo_stream){
+      result+=fifo_stream_meta_json(*detail,meta)+",";
+    }else if(requested_sync){
       result+="\"bit_count\":"+std::to_string(meta.count*8u)+",";
       result+="\"carrier_context\":"+carrier_context_json(*detail,meta)+",";
     }
@@ -1116,7 +1132,7 @@ static bool export_copy_detail(const rflink::LogRecord& e,
                                std::string* state,std::string* format,
                                std::string* output){
   if(!snapshot || !state || !format || !output)return false;
-  const bool sync=e.code==55 || e.code==57;
+  const bool sync=e.code==55 || e.code==57 || e.code==58;
   const bool unified=e.radio<2 && (e.flags&rflink::kUnified433Capture);
   const bool rx=(e.code>=1 && e.code<=8) || e.code==46 || sync || unified;
   if(!detail_provider || !detail_provider->ready()){
@@ -1174,22 +1190,24 @@ static bool export_copy_detail(const rflink::LogRecord& e,
   if(snapshot->size<sizeof(rflink::RfDetailMeta) ||
      (snapshot->format!=rflink::DetailFormat::pulses &&
       snapshot->format!=rflink::DetailFormat::packet &&
-      snapshot->format!=rflink::DetailFormat::carrier_bits)){
+      snapshot->format!=rflink::DetailFormat::carrier_bits &&
+      snapshot->format!=rflink::DetailFormat::fifo_stream)){
     *state="invalid_detail_format";return false;
   }
   rflink::RfDetailMeta meta{};
   std::memcpy(&meta,snapshot->bytes.data(),sizeof(meta));
   const bool pulses=snapshot->format==rflink::DetailFormat::pulses;
   if(!valid_rf_detail_size(*snapshot,meta,sync) || (pulses && meta.count>1024) ||
-     (!pulses && meta.count>(e.code==57?384u:63u)) ||
+     (!pulses && meta.count>((e.code==57 || e.code==58)?384u:63u)) ||
+     (e.code==58)!=(snapshot->format==rflink::DetailFormat::fifo_stream) ||
      (e.code==57)!=(snapshot->format==rflink::DetailFormat::carrier_bits)){
     *state="invalid_detail_length";return false;
   }
-  *format=sync?(e.code==57?"carrier_bits_hex":"clocked_bits_hex"):pulses?"signed_pulses_us":"fifo_bytes_hex";
+  *format=sync?(e.code==58?"fifo_stream_hex":e.code==57?"carrier_bits_hex":"clocked_bits_hex"):pulses?"signed_pulses_us":"fifo_bytes_hex";
   *state="retained";
   std::string json;
   json.reserve(pulses?12000:800);
-  json+=std::string("{\"capture_phase\":\"")+(sync?(e.code==57?"sync868_carrier_window":"sync868_preamble_window"):(e.code==46 || unified)?"pre_filter_rmt":"decoder_input")+
+  json+=std::string("{\"capture_phase\":\"")+(sync?(e.code==58?"fifo868_stream_window":e.code==57?"sync868_carrier_window":"sync868_preamble_window"):(e.code==46 || unified)?"pre_filter_rmt":"decoder_input")+
         "\",\"frequency_hz\":"+std::to_string(meta.frequency_hz)+
         ",\"uptime_ms\":"+std::to_string(meta.uptime_ms)+
         ",\"timestamp_utc_ms\":"+([&](){ const auto t=rflink::time_event_epoch_ms(meta.uptime_ms);return t?std::to_string(t):std::string("null"); }())+
@@ -1198,7 +1216,9 @@ static bool export_copy_detail(const rflink::LogRecord& e,
         ",\"format\":\""+*format+"\"";
   const auto observation=signal_observation_json(*snapshot,meta,sync);
   if(!observation.empty())json+=",\"observation\":"+observation;
-  if(sync){
+  if(e.code==58){
+    json+=","+fifo_stream_meta_json(*snapshot,meta);
+  }else if(sync){
     json+=",\"bit_count\":"+std::to_string(meta.count*8u);
     json+=",\"carrier_context\":"+carrier_context_json(*snapshot,meta);
   }

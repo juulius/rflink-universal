@@ -1,5 +1,12 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.66 (streaming FIFO RAW evidence)
+
+- Import the new 868 MHz streaming FIFO windows from full diagnostic CSV or individual capture JSON.
+- Preserve epoch, byte offsets and incomplete-window status in the report. Do not pass these windows to the legacy fixed-packet codecs.
+- Display streaming FIFO diagnostics and expandable RAW windows in the embedded device viewer.
+- No protocol or device recognition claimed for the new stream; physical validation pending.
+
 ## v0.6.65 (offline shifted 868 MHz evidence)
 
 - Compare retained carrier and preamble bit windows by exact shifted, informative 48-bit seeds and bounded extension. Report lengths, offsets and capture references, never raw bits.

@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -195,7 +196,15 @@ class LiveIngressTests(unittest.TestCase):
                 self.assertEqual(int(response.getheader('Content-Length')), len(raw))
                 self.assertEqual(response.read(), raw)
                 key=('rf-0123456789ab',token)
+                # The client can receive the final Content-Length byte before
+                # the server thread finishes flush() and publishes 'done'.
+                # Wait only for that bounded terminal transition; retain all
+                # exact-length, event-count and error assertions below.
+                deadline=time.monotonic()+2.0
                 state=builder_module._csv_progress_snapshot(key)
+                while state['state']=='streaming' and time.monotonic()<deadline:
+                    time.sleep(0.01)
+                    state=builder_module._csv_progress_snapshot(key)
                 self.assertEqual(state['state'], 'done')
                 self.assertEqual(state['bytes'], len(raw))
                 self.assertEqual(state['sent'], len(raw))

@@ -6,7 +6,7 @@ A do-it-yourself, **universal RF gateway** built around an ESP32-S3 and three CC
 
 > **Development status:** v0.7.0 *Radioactive* is not yet ready to flash. An official ESP-IDF 5.5.6 build has passed; actual hardware tests of RF reception, transmission and OTA updates are still pending.
 
-**868 MHz hardware testing:** New main/Experimental builds select continuous FIFO streaming. RC/Stable keeps fixed packet FIFO until physical validation. The current streaming increment reports transport health and drains diagnostic bytes without retaining or interpreting them. Old synchronous captures can still be replayed offline; the old live receiver is not selected. Keep a rollback/USB recovery image. See [RX buffering and streaming](docs/RX_BUFFERING_AND_FIFO_STREAM.md).
+**868 MHz hardware testing:** New main/Experimental builds select continuous FIFO streaming. RC/Stable keeps fixed packet FIFO until physical validation. The current streaming increment reports transport health and retains bounded carrier-associated RAW windows without interpreting them. Old synchronous captures can still be replayed offline; the old live receiver is not selected. Keep a rollback/USB recovery image. See [RX buffering and streaming](docs/RX_BUFFERING_AND_FIFO_STREAM.md).
 
 **Firmware release workflow (proposed):** Native firmware PRs validated and merged into `main` will automatically create the next immutable Experimental release after green CI; RC and Stable require explicit promotion PRs, with real hardware test evidence for Stable. See [release management](releases/RELEASE_MANAGEMENT.md). No version is published merely by opening a PR.
 

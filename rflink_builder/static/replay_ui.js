@@ -80,6 +80,10 @@ function resultCell(row){
     (match.device_candidate?' · candidate '+String(match.device_candidate).slice(0,12):'')+
     ' · independent decoder match'));
  }
+ if(row?.format==='fifo_stream_hex'){
+  cell.append(make('small','868 FIFO RAW · '+row.count+' bytes · epoch '+row.stream_epoch+
+   ' · offset '+row.stream_offset+(row.incomplete?' · incomplete':'')+' · observation only'));
+ }
  const sync=row?.rf868_evidence;
  if(sync){
   cell.append(make('small','868 RAW · '+sync.bit_count+' bits · prefix '+sync.alternating_prefix+

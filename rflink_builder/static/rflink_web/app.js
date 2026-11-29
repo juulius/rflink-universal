@@ -268,6 +268,20 @@ function renderReceiverEvidence(){
     '. Matching does not save or authorize a device.';
   $('diag-rx433-summary').textContent=details.join(' · ')+' · '+userInfo;
   const prefix=Number(s.decode_unknown_prefix),unrecognized=Number(s.decode_unknown_payload);
+  if(s.rx868_stream_mode===true){
+    const r=s.rx868_stream||{};
+    $('diag-rx868-summary').textContent='868.30 MHz · Streaming FIFO (Experimental): '+
+      (r.listening?'Listening':'Not listening')+' · '+fmt(r.bytes_read)+' bytes read · '+
+      fmt(r.bytes_popped)+' bytes consumed · '+
+      fmt(r.pending_bytes)+' / '+fmt(r.capacity_bytes)+' bytes pending · peak '+fmt(r.peak_bytes)+
+      ' · '+fmt(r.overflows)+' overflows · '+fmt(r.dropped_bytes)+' ring loss bytes · '+
+      fmt(r.discarded_bytes)+' suspect bytes discarded · '+fmt(r.io_errors)+' I/O faults · '+
+      fmt(r.unstable_status)+' unstable status attempts · '+fmt(r.slow_status_pairs)+' slow status pairs · '+
+      fmt(r.gaps)+' epoch boundaries · max service '+fmt(r.max_service_us)+' µs · max poll gap '+
+      fmt(r.max_poll_gap_us)+' µs · '+fmt(r.worker_coalesced_wakeups)+' coalesced wakes · fault '+fmt(r.fault)+
+      '. Carrier-associated RAW windows are retained; no message decoding yet.';
+    return;
+  }
   if(s.rx868_sync_mode===true){
     $('diag-rx868-summary').textContent='868.30 MHz · synchronous DATA+CLOCK (Experimental): '+
       fmt(s.rx868_sync_edges)+' sampled clock bits · '+
@@ -317,13 +331,13 @@ function renderLogCaptureDiagnostics(){
   const node=$('log-capture-diagnostics');
   const selected=$('log-radio').value;
   const radioView=logSource==='radio'||logSource==='all';
-  const syncView=radioView&&selected==='2'&&lastStatus?.rx868_sync_mode===true;
+  const syncView=radioView&&selected==='2'&&(lastStatus?.rx868_sync_mode===true||lastStatus?.rx868_stream_mode===true);
   const inspect=radioView&&(selected==='0'||selected==='1');
   node.hidden=!(inspect||syncView);
   if(syncView){
     // Reuse boot-total receiver telemetry; no extra log rows or API polling.
     node.textContent=$('diag-rx868-summary').textContent+
-      ' · Live activity, refreshed with device status; separate from the frozen RAW recording.';
+      (lastStatus?.rx868_stream_mode===true?' · Live stream diagnostics, refreshed with device status.':' · Live activity, refreshed with device status; separate from the frozen RAW recording.');
     return;
   }
   if(!inspect)return;
@@ -448,6 +462,7 @@ function logDetails(e){
       (Number(e.flags)&1?' · inverted polarity hypothesis':'')+
       (Number(e.flags)&2?' · overlaps another logical decode':'');
   }
+  if(e.code===58)return fmt(e.count)+' FIFO bytes · epoch '+e.correlation_id+' · unverified';
   if(e.code===57)return 'Activity #'+e.correlation_id+' · '+e.count+
     ' clocked bits · '+(e.value/1000).toFixed(2)+' ms sampled span · unverified';
   if(e.code===56)return 'Activity #'+e.correlation_id+' · '+e.count+
@@ -764,6 +779,11 @@ async function populateRawCapture(node){
       (pre?'\nPre-filter physical capture; may be noise or an incomplete RF frame.':
         '\nPost-filter decoder input, possibly including synthetic 5ms idle tail.')+
       '\nThese are GDO2 timings, NOT decoded bytes; no protocol claimed.';
+  }else if(frame.format==='fifo_stream_hex'&&typeof frame.hex==='string'){
+    node.textContent='868 streaming FIFO RAW · '+frame.count+' bytes · epoch '+frame.stream_epoch+
+      ' · offset '+frame.stream_offset+' · carrier sample near '+frame.trigger_offset+
+      (frame.incomplete?' · incomplete window':'')+'\n'+frame.hex+
+      '\nConsumer timestamp; carrier sampled near SPI read. Not a decoded message.';
   }else if((frame.format==='clocked_bits_hex'||frame.format==='carrier_bits_hex')&&typeof frame.hex==='string'){
     node.textContent=(frame.format==='carrier_bits_hex'?'868 carrier RAW window · ':'868 RAW candidate · ')+frame.bit_count+' clocked bits (MSB first) · '+frame.frequency_hz+hash+
       ' Hz'+signalObservationText(frame.observation)+carrierContextText(frame.carrier_context)+'\n'+frame.hex+'\nFixed evidence window; not a validated complete RF message.';
@@ -869,7 +889,7 @@ function renderLogs(events){
     }
     panel.append(heading,grid);
     let raw=null, diagnostic=null;
-    const rawSync=e.code===55||e.code===57, rawPre=e.code===46||(e.radio<2&&!!(Number(e.flags)&128));
+    const rawSync=e.code===55||e.code===57||e.code===58, rawPre=e.code===46||(e.radio<2&&!!(Number(e.flags)&128));
     const rawSequence=rawSync||rawPre?e.sequence:e.correlation_id;
     if(((e.code>=1&&e.code<=8)||rawPre||rawSync)&&
        Number.isInteger(e.radio)&&e.radio>=0&&e.radio<3&&
@@ -958,7 +978,7 @@ $('log-rows').addEventListener('click',async event=>{
     const raw=await api('api/radio/capture?radio='+radio+'&seq='+seq+
       (sync?'&sync=1':pre?'&pre=1':''));
     if(!raw.available)throw new Error('Capture overwritten or unavailable');
-    const evidence={schema:'rflink-rf-capture-v1',type:sync?(raw.format==='carrier_bits_hex'?'sync868_carrier_window':'sync868_preamble_window'):pre?'pre_filter_rmt':'decoder_input',
+    const evidence={schema:'rflink-rf-capture-v1',type:sync?(raw.format==='fifo_stream_hex'?'fifo868_stream_window':raw.format==='carrier_bits_hex'?'sync868_carrier_window':'sync868_preamble_window'):pre?'pre_filter_rmt':'decoder_input',
       firmware:lastStatus?.firmware??'unknown',radio,radio_label:radioNames[radio],
       exported_at_utc:new Date().toISOString(),capture:raw};
     const blob=new Blob([JSON.stringify(evidence,null,2)+'\n'],{type:'application/json'});
@@ -1002,7 +1022,7 @@ async function refreshLogBufferSummary(){
       tile.append(name,capacity,dropped);
       // Present one tile per radio; separate internal retention remains.
       if(i<3){
-        const sync=lastStatus?.rx868_sync_mode===true;
+        const sync=lastStatus?.rx868_sync_mode===true||lastStatus?.rx868_stream_mode===true;
         const raw=i<2?r.raw433_capture:r.unknown868_fifo;
         if(raw&&Number.isFinite(raw.limit)&&!(i===2&&sync&&!Array.isArray(lastStatus?.rx_raw_candidates))){
           const n=Number(i<2?raw.used?.[i]:raw.used)||0;

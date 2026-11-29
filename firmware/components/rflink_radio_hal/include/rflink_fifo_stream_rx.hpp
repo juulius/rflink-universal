@@ -29,6 +29,7 @@ class FifoStreamRx868 {
     bool read_count(uint8_t& out);
     bool read_state(uint8_t& out);
     bool read_bytes(uint8_t* out,size_t n);
+    bool carrier_high();
   };
   esp_err_t prepare_worker_locked();
   static void timer_wake(void* context);
