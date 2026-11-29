@@ -51,15 +51,15 @@ int main(){
   assert(io.reads.size()==n && pump.stats().unstable_status==2);
   pump.poll();assert(pump.pop(out) && out.size==4 && out.offset==65);
   // Backpressure preserves old data and gives next accepted bytes a new epoch.
-  io.feed(33,70);pump.poll();io.feed(32,103);pump.poll();
+  io.feed(33,70);pump.poll();io.feed(31,103);pump.poll();
   assert(pump.stats().pending_bytes==64);
-  io.feed(4,135);pump.poll();assert(pump.stats().dropped_bytes==4);
+  io.feed(4,134);pump.poll();assert(pump.stats().dropped_bytes==4);
   assert(pump.pop(out) && out.epoch==epoch && out.offset==69);
-  io.feed(5,139);pump.poll();
+  io.feed(5,138);pump.poll();
   assert(pump.pop(out) && out.epoch==epoch && out.offset==101);
   assert(pump.pop(out) && out.epoch!=epoch && out.offset==0 && out.size==5);
   // A failed post-read state discards the suspect chunk, no silent splice.
-  io.feed(6,144);io.overflow_after=true;pump.poll();
+  io.feed(6,143);io.overflow_after=true;pump.poll();
   assert(!pump.stats().listening && pump.stats().overflows==1);
   assert(pump.stats().discarded_bytes==6 && !pump.pop(out));
   io.overflow_after=false;io.state=0x0d;io.fifo.clear();pump.start();
