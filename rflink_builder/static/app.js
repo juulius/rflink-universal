@@ -345,6 +345,24 @@ function githubRetryHint(seconds){
 const syncResult=document.getElementById('sync-result');
 const applySource=document.getElementById('source-apply');
 const boardSpeed=document.getElementById('board-speed');
+const boardSpeedUnit=document.getElementById('board-speed-unit');
+const spiFactors={Hz:1,kHz:1000,MHz:1000000};
+function spiSpeedHz(value,unit){
+  const hz=Number(value)*spiFactors[unit];
+  if(String(value).trim()===''||!Number.isSafeInteger(Math.round(hz))||
+     Math.abs(hz-Math.round(hz))>1e-6||hz<100000||hz>6000000)
+    throw new Error('Enter a SPI speed from 100 kHz to 6 MHz (whole Hz).');
+  return Math.round(hz);
+}
+function displaySpiSpeed(hz){
+  if(!Number.isFinite(hz))return 'Not reported';
+  return hz>=1000000?String(hz/1000000)+' MHz':hz>=1000?String(hz/1000)+' kHz':String(hz)+' Hz';
+}
+function showSpiSpeed(input,unit,hz){
+  unit.value=hz>=1000000?'MHz':hz>=1000?'kHz':'Hz';
+  input.value=hz/spiFactors[unit.value];
+}
+
 const boardStatus=document.getElementById('board-status');
 let boardValue=null;
 const pins=[['spi.sclk','SPI SCLK'],['spi.mosi','SPI MOSI'],['spi.miso','SPI MISO'],
@@ -364,7 +382,7 @@ function setPinValue(board,path,val){
   else board.spi[b]=val;
 }
 function renderBoard(board){
-  boardValue=board; boardSpeed.value=board.spi.clock_hz;
+  boardValue=board; showSpiSpeed(boardSpeed,boardSpeedUnit,board.spi.clock_hz);
   const grid=document.getElementById('pin-grid');grid.replaceChildren();
   for(const [path,title] of pins){
     const wrap=document.createElement('div');const label=document.createElement('label');label.textContent=title;
@@ -375,7 +393,7 @@ function renderBoard(board){
 async function loadBoard(){try{const r=await api('api/board');renderBoard(r.board);boardStatus.textContent=r.local_override?'Local custom board profile active':'Default GitHub board profile active';}
   catch(e){boardStatus.textContent=e.message;}}
 document.getElementById('board-save').addEventListener('click',async()=>{
-  try{const b=structuredClone(boardValue);b.spi.clock_hz=Number(boardSpeed.value);
+  try{const b=structuredClone(boardValue);b.spi.clock_hz=spiSpeedHz(boardSpeed.value,boardSpeedUnit.value);
     document.querySelectorAll('[data-pin]').forEach(i=>setPinValue(b,i.dataset.pin,
       i.value.trim()===''?null:Number(i.value)));
     const r=await api('api/board/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:b})});

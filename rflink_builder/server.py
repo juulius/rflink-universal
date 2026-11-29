@@ -584,6 +584,8 @@ class Deployment:
                 if manifest.get('device_config_revision') != config.get('config_revision'):
                     raise RuntimeError('Device configuration changed after the build; rebuild before installing')
                 require_selected_build(manifest, config.get('firmware_choice', 'current'))
+                if kind == 'ota' and config.get('provisioning_pending'):
+                    raise RuntimeError('Changed hardware or Wi-Fi configuration requires USB installation on this same RFLink')
                 if kind == 'ota' and not (config.get('provisioned') and config.get('physical_id') and config.get('ip')):
                     raise RuntimeError('First installation must use USB; link the discovered RFLink before OTA')
             profile = device_book.get_config(target_device_id)['board'] if target_device_id else local_profile.current()
@@ -1755,7 +1757,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(409,{'error':'Another device build is selected. Select and verify this device again.'})
                 manifest=json.loads(Path(builder.manifest).read_text('utf-8'))
                 if (manifest.get('board_id')!=device.get('board_id') or
-                    manifest.get('board_profile_hash')!=device.get('board_hash')):
+                    manifest.get('board_profile_hash')!=device.get('build_board_hash',device.get('board_hash'))):
                     return self._json(409,{'error':'Device hardware profile does not match this build'})
                 if device.get('configured') and (
                     manifest.get('builder_device_id')!=device_id or
@@ -1957,8 +1959,11 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/devices/config/save':
                     board=payload.get('board')
                     digest=local_profile._validate(board)
-                    return self._json(200,device_book.update_config(payload.get('device_id'),board,digest,
-                                             payload.get('wifi_ssid'),payload.get('wifi_password','')))
+                    with builder.lock:
+                        if builder.status in ('running','cancelling') or deployment.snapshot()['status']=='running':
+                            raise RuntimeError('Finish the current build or installation before saving configuration')
+                        return self._json(200,device_book.update_config(payload.get('device_id'),board,digest,
+                                                 payload.get('wifi_ssid'),payload.get('wifi_password','')))
                 if path=='/api/devices/link':
                     return self._json(200,device_book.link(payload.get('config_id'),payload.get('discovered_id')))
                 if path=='/api/devices/usb-flash/identify':

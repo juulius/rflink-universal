@@ -1,3 +1,4 @@
+import json
 """Builder v0.6.21: USB-flashed ESP32 is auto-bound by real efuse MAC.
 
 Only a successful USB flash of a validated device build registers the expected
@@ -135,6 +136,32 @@ class AutoLinkTests(unittest.TestCase):
         with patch.object(self.book,'watch_for_flashing_hardware'):
             with self.assertRaisesRegex(ValueError,'another RFLink'):
                 self.book.expect_flashing_hardware(second,MAC,VERSION)
+
+    def test_bound_device_can_stage_changed_hardware_and_reflash_same_identity(self):
+        self.stage()
+        self.book._store_found(self.physical)
+        board=json.loads(json.dumps(BOARD))
+        board['spi']['clock_hz']=6000000
+        new_hash='abcdef12'
+        self.book.update_config(self.config_id,board,new_hash,
+                                self.before['wifi_ssid'],'')
+        saved=self.book.get_config(self.config_id)
+        self.assertEqual(saved['installed_board_hash'],HASH)
+        self.assertEqual(saved['board_hash'],new_hash)
+        self.assertEqual(saved['physical_id'],MAC)
+        self.assertTrue(saved['online'])
+        self.assertTrue(saved['provisioning_pending'])
+        self.book._store_found(self.physical)
+        self.assertTrue(self.book.get_config(self.config_id)['online'])
+        self.stage()
+        self.book._store_found(self.physical)
+        self.assertFalse(self.book.get_config(self.config_id)['online'])
+        self.book._store_found({**self.physical,'board_hash':new_hash})
+        saved=self.book.get_config(self.config_id)
+        self.assertEqual(saved['physical_id'],MAC)
+        self.assertEqual(saved['installed_board_hash'],new_hash)
+        self.assertTrue(saved['online'])
+        self.assertFalse(saved.get('provisioning_pending',False))
 
     def test_bound_device_reflash_waits_for_new_network_response(self):
         self.stage()

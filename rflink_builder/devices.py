@@ -111,6 +111,7 @@ def probe(ip, timeout=0.6):
             "identity_verified": not key.startswith("ip:"),
             "firmware": version[:80], "board_id": board[:80],
             "board_hash": fingerprint[:80], "online": True,
+            "spi_clock_hz": info.get("spi_clock_hz") if type(info.get("spi_clock_hz")) is int and 100000 <= info["spi_clock_hz"] <= 6000000 else None,
             "wifi_connected": info.get("wifi_connected") is True,
             # A new RFLink may expose diagnostics before radio/OTA startup
             # completes. Older images omit this and preserve legacy behavior.
@@ -220,6 +221,7 @@ class DeviceBook:
                     if old_ip and old_ip != device["ip"]:
                         saved["previous_ip"] = old_ip
                         saved["ip_updated_at"] = now
+                    saved.pop("provisioning_pending", None)
                     saved.pop("expected_physical_id", None)
                     saved.pop("expected_since", None)
                     saved.pop("expected_firmware_version", None)
@@ -288,6 +290,9 @@ class DeviceBook:
                     continue
                 if other.get("physical_id") == physical_id or other.get("expected_physical_id") == physical_id:
                     raise ValueError("This ESP32 hardware identity already belongs to another RFLink")
+            # Only a completed, identity-checked USB write may transition the
+            # expected live hash. Saving a build configuration never does.
+            configured["board_hash"] = configured.get("build_board_hash", configured["board_hash"])
             configured["expected_physical_id"] = physical_id
             configured["expected_firmware_version"] = firmware_version
             configured["expected_since"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -369,7 +374,8 @@ class DeviceBook:
     def status(self):
         with self.lock:
             values = [{k: v for k, v in obj.items() if k not in ("key", "wifi_password", "board")} | 
-                      {"has_key": bool(obj.get("key"))}
+                      {"has_key": bool(obj.get("key")),
+                       "build_spi_clock_hz": obj.get("board", {}).get("spi", {}).get("clock_hz") if obj.get("configured") else None}
                       for obj in self.devices.values() if isinstance(obj, dict)]
             return {"devices": sorted(values, key=lambda x: x.get("name", "")),
                     "network": self.network, "dns_domain": self.dns_domain,
@@ -577,12 +583,16 @@ class DeviceBook:
             item = self.devices.get(device_id)
             if not isinstance(item,dict) or not item.get("configured"):
                 raise ValueError("Select a configured RFLink device")
-            return dict(item)
+            config = dict(item)
+            config["installed_board_hash"] = item.get("board_hash")
+            config["board_hash"] = item.get("build_board_hash", item.get("board_hash"))
+            return config
 
     def config_public(self, device_id):
         item = self.get_config(device_id)
         return {"device_id": device_id, "name": item["name"], "board": item["board"],
-                "board_hash": item["board_hash"], "wifi_ssid": item["wifi_ssid"],
+                "board_hash": item["board_hash"], "installed_board_hash": item.get("installed_board_hash"),
+                "provisioning_pending": bool(item.get("provisioning_pending")), "wifi_ssid": item["wifi_ssid"],
                 "wifi_password_saved": bool(item.get("wifi_password")),
                 "ota_password_saved": bool(item.get("key")),
                 "firmware_choice": item.get("firmware_choice","current")}
@@ -592,8 +602,8 @@ class DeviceBook:
             item = self.devices.get(device_id)
             if not isinstance(item,dict) or not item.get("configured"):
                 raise ValueError("Select a configured RFLink device")
-            if item.get("provisioned") or item.get("physical_id"):
-                raise ValueError("Hardware settings cannot be changed for an already provisioned device")
+            if item.get("expected_physical_id"):
+                raise ValueError("Finish verifying the USB installation before changing the next build")
             if not isinstance(ssid,str) or not 1 <= len(ssid.encode("utf-8")) <= 32:
                 raise ValueError("Invalid Wi-Fi SSID")
             if not wifi_password:
@@ -602,8 +612,19 @@ class DeviceBook:
                 wifi_password = item["wifi_password"]
             if not isinstance(wifi_password,str) or not 8 <= len(wifi_password) <= 63:
                 raise ValueError("Wi-Fi password must be 8-63 characters")
-            item.update(board=board,board_hash=board_hash,board_id=board["board_id"],
-                        wifi_ssid=ssid,wifi_password=wifi_password,config_revision=secrets.token_hex(8))
+            installed = bool(item.get("provisioned") or item.get("physical_id"))
+            if board.get("board_id") != item.get("board_id"):
+                raise ValueError("Board identity cannot be changed")
+            if installed:
+                if (board_hash != item.get("board_hash") or ssid != item.get("wifi_ssid")
+                        or wifi_password != item.get("wifi_password")):
+                    item["provisioning_pending"] = True
+                item["build_board_hash"] = board_hash
+            else:
+                item["board_hash"] = board_hash
+                item.pop("build_board_hash", None)
+            item.update(board=board, wifi_ssid=ssid,wifi_password=wifi_password,
+                        config_revision=secrets.token_hex(8))
             self._persist()
             return self.config_public(device_id)
 

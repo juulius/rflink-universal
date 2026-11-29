@@ -76,7 +76,7 @@ function renderFirmwareBuildOrigin(device,build){
     : 'Source: local development snapshot · NOT a published GitHub release';
 }
 function deviceBuildMatches(d,b){
-  if(!d||!b||b.board_profile_hash!==d.board_hash)return false;
+  if(!d||!b||b.board_profile_hash!==(d.build_board_hash||d.board_hash))return false;
   if(d.configured){
     const selected=d.firmware_choice;
     const tag=selected&&typeof selected==='object'?selected.tag:null;
@@ -106,7 +106,7 @@ function buildRunningFor(d,status){
       !status.device_id && activeFirmwareModalDevice===d?.id);
 }
 function deviceOtaEligible(d){
-  return Boolean(d?.online && d?.has_key && d?.ip &&
+  return Boolean(d?.online && d?.has_key && d?.ip && !d.provisioning_pending &&
     (!d.configured || (d.provisioned && d.physical_id)));
 }
 function updateDeviceFirmwarePanel(d){
@@ -131,7 +131,7 @@ function updateDeviceFirmwarePanel(d){
       ' · local build '+latest.job_id.slice(0,6);
     note.textContent=deviceOtaEligible(d)
       ? 'Choose OTA, USB, or a download for another computer.'
-      : 'Choose USB on this computer or download. OTA needs an online, linked device with its saved password.';
+      : d.provisioning_pending?'Hardware or Wi-Fi changed. Install by USB on this same RFLink; OTA cannot apply the changed profile. Back up device settings first.':'Choose USB on this computer or download. OTA needs an online, linked device with its saved password.';
   }else{
     summary.textContent=d.configured&&!d.provisioned
       ? 'Configuration saved. Build firmware for the first USB installation.'

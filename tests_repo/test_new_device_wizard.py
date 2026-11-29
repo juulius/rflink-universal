@@ -61,8 +61,13 @@ class NewDeviceConfigTests(unittest.TestCase):
             store.mark_provisioned(ident)
             with self.assertRaises(ValueError):
                 store.save_key(ident,'another-ota-secret-abcdefg')
-            with self.assertRaises(ValueError):
-                store.update_config(ident,BOARD,'1234abcd','Network','')
+            store.update_config(ident,BOARD,'1234abcd','Network','')
+            pending=store.get_config(ident)
+            self.assertEqual(pending['board_hash'],'1234abcd')
+            self.assertEqual(pending['installed_board_hash'],'aaaabbbb')
+            self.assertTrue(pending['provisioning_pending'])
+            self.assertEqual(store.devices[ident]['board_hash'],'aaaabbbb')
+            self.assertEqual(store.devices[ident]['build_board_hash'],'1234abcd')
 
     def test_link_requires_explicit_matching_physical_board(self):
         with tempfile.TemporaryDirectory() as d:
