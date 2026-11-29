@@ -1,0 +1,103 @@
+# RX buffering and streaming FIFO experiments
+
+The first increment changes only the 433 MHz RMT buffering. It does not
+change CC1101 registers, RMT resolution, 96-symbol hardware memory,
+30 us filter, 5 ms idle, 512-symbol individual capture limit or TX.
+No board wiring change. Keep the previous firmware for A/B testing.
+
+## Architecture decision: one active receive path per radio
+
+The target is RMT pulse capture on both 433 MHz radios and continuous
+FIFO streaming on 868 MHz. Keep common framing, diagnostics and decoders;
+transport differences are internal to RadioManager. Do not maintain older
+RX transports as alternate runtime options or automatic fallbacks. Preserve
+their exact source and firmware in immutable Git commits and releases
+(including the archived v0.6.6 reference). The pre-arena native baseline is
+commit `0ae8957995b9410caadcc3aaf274e5658123aebb`. Preserve existing release
+rebuild/rollback capability and historical CSV/RAW replay compatibility.
+
+Retirement is a separate explicit gate: implement and validate the replacement,
+then remove superseded transport-specific live code, compile flags, routes,
+and obsolete tests/documentation from the current firmware; do not remove
+shared codecs, TX support, recovery/OTA or offline replay. Keep the active
+synchronous Experimental receiver and fixed FIFO RC/Stable policy intact
+until the streaming replacement has passed the corresponding physical and
+release gates. No automatic promotion or flashing. This decision supersedes
+the previous long-term synchronous DATA+CLOCK target; its measurement results
+remain useful. Streaming FIFO is not yet implemented or proven.
+
+## 433 MHz dynamic arena (implemented in source)
+
+Each radio has 16 KiB of internal symbol memory and 128 descriptors.
+The active RMT driver always owns a contiguous 512-symbol (2 KiB)
+reservation. Completed short captures consume only their measured symbols.
+The next reservation may wrap, leaving temporary padding. No pulse copy
+or allocation is performed in the ISR. A single metadata spinlock
+protects publication and release; the worker copies the pinned oldest
+capture to existing scratch before releasing it. The ISR never overwrites
+a published descriptor. If no space or descriptor is available, the
+newest completion is dropped and the active reservation reused. A zero
+or out-of-range completion is also rejected and counted in queue_drops.
+The old capture length and truncation behavior are unchanged.
+Stopping a radio discards its queued captures with a separate counter.
+
+Full status and CSV expose per-radio rmt_ring_capacity_bytes,
+rmt_ring_pending, rmt_ring_used_bytes, rmt_ring_peak_bytes,
+rmt_ring_peak_pending and rmt_ring_discarded_on_stop. Used bytes include
+the active reservation and wrap padding, not just retained evidence.
+Peaks and losses are cumulative since boot. No new PSRAM log arena.
+
+Compared with the old 6 KiB symbol arrays, this adds 10 KiB symbol memory
+and 1 KiB descriptor metadata per radio, plus small counters. Verify
+internal RAM and task stack headroom on the real ESP32-S3, including
+Wi-Fi and OTA. Host simulations are not evidence of physical reception.
+
+ESPHome reference: v2026.9.0 remote_receiver_rmt.cpp and __init__.py.
+The former 8 KiB shared variable-length arena and default receive_symbols=192
+are separate constraints. This is an independent implementation, not
+copied ESPHome code.
+
+## 868 MHz next increment (design only; not active)
+
+Implement a separate experimental continuous FIFO transport under the
+existing RadioManager. Keep the current synchronous and fixed FIFO
+receivers temporarily during validation, then retire their live paths as described above. Do not time-share automatically.
+Use one candidate 868.30 MHz 2-FSK profile, nominal 38.4 ksymbols/s,
+packet format FIFO, infinite length, CRC/whitening/Manchester and
+hardware sync disabled. Exact register readback and on-air behavior
+must be verified; no claim that all RF profiles are compatible.
+
+Use GDO FIFO threshold wakeup and bounded periodic polling; never do SPI
+in an ISR. Read stable RXBYTES status with bounded retries; leave at least
+one byte in the FIFO while active, as recommended by TI for its
+read/write race. Do not drain the final byte merely because RSSI falls.
+If ending a recording explicitly, stop RX before deciding how to handle
+the remaining tail, and mark any unverified tail or interruption.
+A threshold near 16 bytes is a starting hypothesis, not a proven
+deadline. At 38.4 kbit/s continuous data fill 64 bytes in about 13 ms.
+Measure worst-case service latency, shared SPI arbitration, overflow,
+stable-status retry failures and stream discontinuities.
+
+Use a 16 KiB bounded stream ring with byte order, absolute offsets,
+receiver epochs and explicit gaps on overflow, reset, TX or queue loss.
+No joining across a gap. Byte boundaries are not protocol boundaries.
+Decoders inspect bit offsets and keep partial framing state across chunks;
+test split headers, split payloads, multiple frames per chunk and noise.
+No automatic learning or transmission from unvalidated frames.
+Initially retain bounded carrier-associated RAW evidence in the existing
+log pipeline, not continuous unbounded console data. Test with real
+Orcon/Itho and compare against synchronous/UART references before adoption.
+
+Primary reference: TI CC1101 datasheet, sections 15 and 20:
+https://www.ti.com/lit/ds/symlink/cc1101.pdf
+
+## Validation gates
+
+- Host runtime: short bursts exceed previous two pending captures, byte
+  and descriptor exhaustion preserve old data, wrap and restart work,
+  incomplete captures stay out of the decoder, and callback failures
+  propagate. Source/ESP-IDF CI must pass.
+- Board: repeat known doorbell tests, compare drops and queue peaks,
+  raw pulse consistency, RX rearm maximum, internal heap, Wi-Fi/OTA.
+- Streaming FIFO: separate implementation and board validation required.
+  Do not change both reception methods in the same A/B comparison.

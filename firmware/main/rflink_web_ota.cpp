@@ -514,6 +514,12 @@ static std::string status_snapshot_json(){
       snapshot+=prefix+"_last_raw_pulses\":"+std::to_string(stats.last_raw_pulses);
       snapshot+=prefix+"_last_filtered_pulses\":"+std::to_string(stats.last_filtered_pulses);
       snapshot+=prefix+"_rmt_callback_count\":"+std::to_string(stats.rmt_callback_count);
+      snapshot+=prefix+"_rmt_ring_capacity_bytes\":"+std::to_string(stats.rmt_ring_capacity_bytes);
+      snapshot+=prefix+"_rmt_ring_pending\":"+std::to_string(stats.rmt_ring_pending);
+      snapshot+=prefix+"_rmt_ring_used_bytes\":"+std::to_string(stats.rmt_ring_used_bytes);
+      snapshot+=prefix+"_rmt_ring_peak_bytes\":"+std::to_string(stats.rmt_ring_peak_bytes);
+      snapshot+=prefix+"_rmt_ring_peak_pending\":"+std::to_string(stats.rmt_ring_peak_pending);
+      snapshot+=prefix+"_rmt_ring_discarded_on_stop\":"+std::to_string(stats.rmt_ring_discarded_on_stop);
       snapshot+=prefix+"_rmt_rearm_success_count\":"+std::to_string(stats.rmt_rearm_success_count);
       snapshot+=prefix+"_rmt_rearm_failure_count\":"+std::to_string(stats.rmt_rearm_failure_count);
       snapshot+=prefix+"_rmt_last_callback_us\":"+std::to_string(stats.rmt_last_callback_us);
