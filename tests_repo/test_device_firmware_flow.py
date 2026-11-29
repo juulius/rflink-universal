@@ -53,7 +53,9 @@ class UIFlowTests(unittest.TestCase):
         self.assertIn("deviceBuildMatches(d,b)",self.firmware)
         self.assertIn("b.device_id===d.id",self.firmware)
         self.assertIn("b.config_revision===d.config_revision",self.firmware)
-        self.assertIn("b.board_profile_hash!==d.board_hash",self.firmware)
+        self.assertIn("b.board_profile_hash!==(d.build_board_hash||d.board_hash)",self.firmware)
+        self.assertIn("!d.provisioning_pending",self.firmware)
+        self.assertIn("!d.provisioning_pending",self.devices)
         self.assertIn("fwRequest('api/releases/use'",self.firmware)
         self.assertIn("api/deploy/",self.firmware)
         self.assertIn("api/build/device",self.firmware)
@@ -139,6 +141,24 @@ class DownloadScopeTests(unittest.TestCase):
             self.assertEqual(status,409)
         finally:
             self.server.device_book.devices[self.one]['config_revision']=original
+
+    def test_pending_profile_download_uses_build_hash_not_running_hash(self):
+        device=self.server.device_book.devices[self.one]
+        original=dict(device)
+        try:
+            device.update(board_hash='deadbeef',build_board_hash='1234abcd',
+                          provisioning_pending=True)
+            status,body=self.fetch(self.one)
+            self.assertEqual(status,200)
+            self.assertEqual(body,b'PRIVATE_TEST_DEVICE_PACKAGE')
+            # The running profile is not an alternative accepted build hash.
+            device.update(board_hash='1234abcd',build_board_hash='deadbeef')
+            status,body=self.fetch(self.one)
+            self.assertEqual(status,409)
+            self.assertNotIn(b'PRIVATE_TEST_DEVICE_PACKAGE',body)
+        finally:
+            device.clear()
+            device.update(original)
 
     def test_mismatched_pinout_is_blocked(self):
         original=self.server.device_book.devices[self.one]['board_hash']
