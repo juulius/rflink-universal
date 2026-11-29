@@ -1,21 +1,15 @@
 // Host simulation of the real RmtPulseRx ISR/worker handshake.
-// The FreeRTOS queues and ESP-IDF RMT calls below are deliberately mocked:
-// this validates slot ownership/backpressure, not ESP32-S3 RF timing.
+// The ESP-IDF RMT calls below are deliberately mocked:
+// this validates dynamic arena ownership/backpressure, not ESP32-S3 RF timing.
 #include "rflink_rmt_rx.hpp"
 #include "esp_clk_tree.h"
 #include "driver/gpio.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
-#include <cstring>
-#include <deque>
 #include <vector>
 
 namespace {
-struct Queue {
-  size_t max_items, bytes;
-  std::deque<std::vector<uint8_t>> items;
-};
 struct PreFilterEvidence {
   size_t pulses=0;
   uint16_t symbols=0;
@@ -37,30 +31,6 @@ bool fail_next_arm=false;
 unsigned arm_count=0;
 int64_t fake_time_us=1000;
 int64_t timer_step_us=7;
-}
-extern "C" QueueHandle_t xQueueCreate(unsigned count,unsigned item_size) {
-  return new Queue{count,item_size,{}};
-}
-extern "C" void vQueueDelete(QueueHandle_t h){delete static_cast<Queue*>(h);}
-extern "C" int xQueueReceive(QueueHandle_t h,void* p,unsigned){
-  auto* q=static_cast<Queue*>(h);
-  if(!q || q->items.empty())return pdFALSE;
-  std::memcpy(p,q->items.front().data(),q->bytes);
-  q->items.pop_front();
-  return pdTRUE;
-}
-extern "C" int xQueueSend(QueueHandle_t h,const void* p,unsigned){
-  auto* q=static_cast<Queue*>(h);
-  if(!q || q->items.size()>=q->max_items)return pdFALSE;
-  const auto* b=static_cast<const uint8_t*>(p);
-  q->items.emplace_back(b,b+q->bytes);
-  return pdTRUE;
-}
-extern "C" int xQueueReceiveFromISR(QueueHandle_t h,void* p,BaseType_t*){
-  return xQueueReceive(h,p,0);
-}
-extern "C" int xQueueSendFromISR(QueueHandle_t h,const void* p,BaseType_t*){
-  return xQueueSend(h,p,0);
 }
 extern "C" esp_err_t esp_clk_tree_src_get_freq_hz(soc_module_clk_t,
     esp_clk_tree_src_freq_precision_t,uint32_t* hz){*hz=80000000;return ESP_OK;}
