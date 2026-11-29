@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "7a6752ea14da",
+  "source_fingerprint": "98e1612f64b6",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -776,8 +776,8 @@
     },
     {
       "path": "tests/test_433_rmt_slot_runtime.cpp",
-      "bytes": 8596,
-      "sha256": "b3b28d76d7383f799dbc5d6056e2da7908e74718d911d745ec60891452e1f354"
+      "bytes": 8662,
+      "sha256": "2fb364e9b4c271c22a472c442580d08ab992410395faffd85f9875c37fed29d5"
     },
     {
       "path": "tests/test_board_ota.cpp",
