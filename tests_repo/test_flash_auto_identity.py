@@ -1,4 +1,3 @@
-import json
 """Builder v0.6.21: USB-flashed ESP32 is auto-bound by real efuse MAC.
 
 Only a successful USB flash of a validated device build registers the expected
@@ -6,6 +5,7 @@ hardware ID. Network discovery must report exactly that identity and the
 expected app version, not merely the same IP or GPIO hash. No hardware or LAN
 is contacted during these tests.
 """
+import json
 from pathlib import Path
 from unittest.mock import patch
 import tempfile
@@ -141,7 +141,7 @@ class AutoLinkTests(unittest.TestCase):
         self.stage()
         self.book._store_found(self.physical)
         board=json.loads(json.dumps(BOARD))
-        board['spi']['clock_hz']=6000000
+        board['spi']={'clock_hz':6000000}
         new_hash='abcdef12'
         self.book.update_config(self.config_id,board,new_hash,
                                 self.before['wifi_ssid'],'')
@@ -160,6 +160,27 @@ class AutoLinkTests(unittest.TestCase):
         saved=self.book.get_config(self.config_id)
         self.assertEqual(saved['physical_id'],MAC)
         self.assertEqual(saved['installed_board_hash'],new_hash)
+        self.assertTrue(saved['online'])
+        self.assertFalse(saved.get('provisioning_pending',False))
+
+    def test_edit_after_unverified_usb_preserves_expected_revision(self):
+        self.stage()
+        self.book._store_found(self.physical)
+        board={**BOARD,'spi':{'clock_hz':6000000}}
+        self.book.update_config(self.config_id,board,'abcdef12','Test LAN','')
+        self.stage(version='0.7.0-exp.4-n16r8-babcdef12')
+        corrected={**BOARD,'spi':{'clock_hz':2000000}}
+        self.book.update_config(self.config_id,corrected,'abcdef34','Test LAN','')
+        self.book._store_found({**self.physical,'board_hash':'abcdef12',
+                                'firmware':'0.7.0-exp.4-n16r8-babcdef12'})
+        saved=self.book.get_config(self.config_id)
+        self.assertEqual(saved['installed_board_hash'],'abcdef12')
+        self.assertEqual(saved['board_hash'],'abcdef34')
+        self.assertTrue(saved['provisioning_pending'])
+        self.stage(version='0.7.0-exp.5-n16r8-babcdef34')
+        self.book._store_found({**self.physical,'board_hash':'abcdef34',
+                                'firmware':'0.7.0-exp.5-n16r8-babcdef34'})
+        saved=self.book.get_config(self.config_id)
         self.assertTrue(saved['online'])
         self.assertFalse(saved.get('provisioning_pending',False))
 

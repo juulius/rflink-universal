@@ -221,7 +221,13 @@ class DeviceBook:
                     if old_ip and old_ip != device["ip"]:
                         saved["previous_ip"] = old_ip
                         saved["ip_updated_at"] = now
-                    saved.pop("provisioning_pending", None)
+                    saved["spi_clock_hz"] = device.get("spi_clock_hz")
+                    # A new edit can be staged while an earlier USB write is
+                    # awaiting a boot. Only clear pending provisioning if this
+                    # exact build revision is still the desired configuration.
+                    if saved.get("expected_config_revision", saved.get("config_revision")) == saved.get("config_revision"):
+                        saved.pop("provisioning_pending", None)
+                    saved.pop("expected_config_revision", None)
                     saved.pop("expected_physical_id", None)
                     saved.pop("expected_since", None)
                     saved.pop("expected_firmware_version", None)
@@ -294,6 +300,7 @@ class DeviceBook:
             # expected live hash. Saving a build configuration never does.
             configured["board_hash"] = configured.get("build_board_hash", configured["board_hash"])
             configured["expected_physical_id"] = physical_id
+            configured["expected_config_revision"] = configured.get("config_revision")
             configured["expected_firmware_version"] = firmware_version
             configured["expected_since"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             configured["provisioned"] = True  # USB image was written; runtime is still unverified.
@@ -337,6 +344,7 @@ class DeviceBook:
             saved["last_seen"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             saved.pop("discovery_hint", None)
             saved.pop("expected_physical_id", None)
+            saved.pop("expected_config_revision", None)
             saved.pop("expected_firmware_version", None)
             saved.pop("expected_since", None)
             # A scanned-but-unmanaged physical device is the same board.
@@ -602,8 +610,6 @@ class DeviceBook:
             item = self.devices.get(device_id)
             if not isinstance(item,dict) or not item.get("configured"):
                 raise ValueError("Select a configured RFLink device")
-            if item.get("expected_physical_id"):
-                raise ValueError("Finish verifying the USB installation before changing the next build")
             if not isinstance(ssid,str) or not 1 <= len(ssid.encode("utf-8")) <= 32:
                 raise ValueError("Invalid Wi-Fi SSID")
             if not wifi_password:
