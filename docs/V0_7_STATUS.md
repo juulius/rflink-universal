@@ -1,3 +1,13 @@
+## 433 MHz RMT regression A/B — source, CI pending
+
+Restore the former three-slot receive backend as the sole active 433
+path after repeated single-completion field observations. Preserve
+rearm/RAW/decoder diagnostics; status identifies the 6144-byte fixed-slot
+baseline instead of reporting obsolete dynamic occupancy values. No
+868 FIFO, SPI default, modem or decoder changes. The cause is not yet
+proven. Compare controlled board captures before reintroducing any
+dynamic allocation. See [RX buffering](RX_BUFFERING_AND_FIFO_STREAM.md).
+
 ## One-file full CSV with authorized frozen 868 MHz RAW evidence (PR pending)
 
 The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz synchronous bit blocks in the ordinary 26-column diagnostic export. The client selects this only from the direct private LAN when the user supplied the management key in the RAW capture panel; the server checks the key **before** dispatching the asynchronous CSV task, leases the frozen capture and streams it one block per row. Each `sync868_bit_block` row preserves epoch, bit count, timestamps, discontinuity markers, window endings and MSB-first hex data. The `sync868_capture` context and `export_summary` disclose whether RAW was embedded. Routine/keyless and Builder Ingress exports remain unchanged except for that explicit status; their CSV never leaks protected bits. No continuous one-hour RF bit retention, capture rearming or TX/RX change is introduced. **Source implementation pending CI and physical board verification**. See [full diagnostic CSV](FULL_DIAGNOSTICS_CSV.md).

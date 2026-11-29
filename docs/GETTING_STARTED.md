@@ -296,3 +296,6 @@ New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export
 
 
 **Editing an installed RFLink (Builder 0.6.67):** Open Devices > RFLink > Advanced > Edit pinout & Wi-Fi. Select Hz, kHz or MHz and type the SPI speed. Save and build. Hardware/provisioning changes require USB on the same device; back up device settings before provisioning. The running configuration is not changed by saving. Existing OTA profile validation remains in place.
+
+
+**433 MHz regression test:** the current test increment restores the earlier fixed-slot RMT receive backend. Keep your existing SPI speed and hardware profile. Build and install the next validated Experimental image, operate a known 433 MHz transmitter several times, and export the ordinary full diagnostic CSV. The 868 MHz streaming path and RAW logging remain unchanged. This is a controlled A/B test, not a proven hardware fix.

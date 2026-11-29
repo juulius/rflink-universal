@@ -13,7 +13,7 @@ assert 'esp_clk_tree_src_get_freq_hz(' in c
 assert 'std::min<uint64_t>(kRequestedFilterNs,max_ns-1u)' in c
 assert 'receive_config_.signal_range_min_ns=hardware_filter_ns_' in c
 assert 'filter_short_pulses_inplace(' in c
-assert 'rmt_receive(channel_' in c and 'ring_.commit' in c
+assert 'rmt_receive(channel_' in c and 'xQueueSendFromISR' in c
 assert 'radio!=RadioId::rf43342 && radio!=RadioId::rf43392' in c
 assert 'start_pulse_rx' in m and 'stop_pulse_rx' in m
 assert 'rmt_receive(channel_' in c
