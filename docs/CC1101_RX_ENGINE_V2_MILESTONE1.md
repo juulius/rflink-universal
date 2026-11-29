@@ -68,3 +68,26 @@ The hardware CC1101 front-end still demodulates RF; ESP32 handles durations and 
 6. Existing 868 packet reception, radio profiles, TX, and OTA code remain unmodified.
 
 **Physical Gate 1 is not considered passed until actual on-air evidence is reviewed.**
+
+
+## Physical receive validation: RMT rearm observations
+
+The native receiver measures callback-entry to successful `rmt_receive()` return
+using two microsecond timer reads per completion. This adds no extra RX slots,
+RF settings, decoder behavior, logging events or automatic restart. The shared
+ISR/task spinlock protects the counters; the normal callback rearm order is
+unchanged. The full diagnostic CSV status snapshot and `/api/status` expose
+the following per-band fields (`rx43342_rmt_` / `rx43392_rmt_`):
+
+- `callback_count`: completed callbacks observed, including queue-dropped ones.
+- `rearm_success_count` / `rearm_failure_count`: callback rearm outcomes; initial
+  arm is excluded. Counts are cumulative for the receiver object across restarts.
+- `last_callback_us`: ESP monotonic microsecond timestamp; zero count means no observation.
+- `rearm_last_us`, `rearm_max_us`, `rearm_total_us`: successful callback-entry
+  to API-return durations. Mean = total / successful count when nonzero.
+
+These timings are NOT measured RF dead time: they exclude interrupt delivery
+latency before callback entry and do not prove the first subsequent edge was
+accepted. A silent radio is not automatically broken. The two added timer reads
+have a small, unmeasured on-target cost. Host tests validate arithmetic and
+slot ownership only. See [physical receive A/B protocol](RX_PHYSICAL_VALIDATION.md).

@@ -4,6 +4,11 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 # RFLink Universal v0.7 Radioactive — implementation status
 
+## Physical RX validation, first measurement increment
+
+Source adds per-band RMT callback and rearm timing observations to status/full CSV without changing radio settings, filters or decoder behavior. These measurements do not prove on-air continuity. Host and real ESP-IDF CI required; physical validation pending. Follow the [controlled A/B protocol](RX_PHYSICAL_VALIDATION.md) before tuning modem registers or sampling edges.
+
+
 ## Fixed 868 MHz synchronous receiver enabled in new Experimental builds
 
 Main development builds (no immutable release tag) and new
