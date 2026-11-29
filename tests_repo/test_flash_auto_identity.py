@@ -5,6 +5,7 @@ hardware ID. Network discovery must report exactly that identity and the
 expected app version, not merely the same IP or GPIO hash. No hardware or LAN
 is contacted during these tests.
 """
+import json
 from pathlib import Path
 from unittest.mock import patch
 import tempfile
@@ -135,6 +136,53 @@ class AutoLinkTests(unittest.TestCase):
         with patch.object(self.book,'watch_for_flashing_hardware'):
             with self.assertRaisesRegex(ValueError,'another RFLink'):
                 self.book.expect_flashing_hardware(second,MAC,VERSION)
+
+    def test_bound_device_can_stage_changed_hardware_and_reflash_same_identity(self):
+        self.stage()
+        self.book._store_found(self.physical)
+        board=json.loads(json.dumps(BOARD))
+        board['spi']={'clock_hz':6000000}
+        new_hash='abcdef12'
+        self.book.update_config(self.config_id,board,new_hash,
+                                self.before['wifi_ssid'],'')
+        saved=self.book.get_config(self.config_id)
+        self.assertEqual(saved['installed_board_hash'],HASH)
+        self.assertEqual(saved['board_hash'],new_hash)
+        self.assertEqual(saved['physical_id'],MAC)
+        self.assertTrue(saved['online'])
+        self.assertTrue(saved['provisioning_pending'])
+        self.book._store_found(self.physical)
+        self.assertTrue(self.book.get_config(self.config_id)['online'])
+        self.stage()
+        self.book._store_found(self.physical)
+        self.assertFalse(self.book.get_config(self.config_id)['online'])
+        self.book._store_found({**self.physical,'board_hash':new_hash})
+        saved=self.book.get_config(self.config_id)
+        self.assertEqual(saved['physical_id'],MAC)
+        self.assertEqual(saved['installed_board_hash'],new_hash)
+        self.assertTrue(saved['online'])
+        self.assertFalse(saved.get('provisioning_pending',False))
+
+    def test_edit_after_unverified_usb_preserves_expected_revision(self):
+        self.stage()
+        self.book._store_found(self.physical)
+        board={**BOARD,'spi':{'clock_hz':6000000}}
+        self.book.update_config(self.config_id,board,'abcdef12','Test LAN','')
+        self.stage(version='0.7.0-exp.4-n16r8-babcdef12')
+        corrected={**BOARD,'spi':{'clock_hz':2000000}}
+        self.book.update_config(self.config_id,corrected,'abcdef34','Test LAN','')
+        self.book._store_found({**self.physical,'board_hash':'abcdef12',
+                                'firmware':'0.7.0-exp.4-n16r8-babcdef12'})
+        saved=self.book.get_config(self.config_id)
+        self.assertEqual(saved['installed_board_hash'],'abcdef12')
+        self.assertEqual(saved['board_hash'],'abcdef34')
+        self.assertTrue(saved['provisioning_pending'])
+        self.stage(version='0.7.0-exp.5-n16r8-babcdef34')
+        self.book._store_found({**self.physical,'board_hash':'abcdef34',
+                                'firmware':'0.7.0-exp.5-n16r8-babcdef34'})
+        saved=self.book.get_config(self.config_id)
+        self.assertTrue(saved['online'])
+        self.assertFalse(saved.get('provisioning_pending',False))
 
     def test_bound_device_reflash_waits_for_new_network_response(self):
         self.stage()

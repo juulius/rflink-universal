@@ -293,3 +293,6 @@ The candidate streaming FIFO now also has an independent timer-notified worker a
 
 
 New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export the full CSV to inspect exact bytes, epoch and offsets. Carrier sampling is approximate; a window is not a message. The Analyzer accepts these records as observation-only; no automatic protocol recognition from streaming windows is claimed.
+
+
+**Editing an installed RFLink (Builder 0.6.67):** Open Devices > RFLink > Advanced > Edit pinout & Wi-Fi. Select Hz, kHz or MHz and type the SPI speed. Save and build. Hardware/provisioning changes require USB on the same device; back up device settings before provisioning. The running configuration is not changed by saving. Existing OTA profile validation remains in place.

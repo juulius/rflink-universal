@@ -89,15 +89,19 @@ function renderWizardPinout(){
   const spi=wizardBoard.spi;
   const group=document.createElement('div');group.className='wizard-pin-group';
   const heading=document.createElement('strong');heading.textContent='Shared SPI bus';group.append(heading);
-  for(const key of ['sclk','mosi','miso','clock_hz']){
-    const control=pinInput(key.toUpperCase(),spi[key],v=>{spi[key]=v;});
-    if(key==='clock_hz'){
-      control.querySelector('input').max='6000000';
-      control.querySelector('input').min='100000';
-      control.querySelector('input').step='100000';
-    }
-    group.append(control);
+  for(const key of ['sclk','mosi','miso'])
+    group.append(pinInput(key.toUpperCase(),spi[key],v=>{spi[key]=v;}));
+  const speed=document.createElement('label');speed.className='wizard-pin';
+  const caption=document.createElement('span');caption.textContent='SPI speed';
+  const fields=document.createElement('div');fields.className='flex-input';
+  const value=document.createElement('input');value.type='number';value.min='0';value.step='any';
+  value.id='wizard-spi-value';
+  const unit=document.createElement('select');unit.id='wizard-spi-unit';unit.setAttribute('aria-label','SPI speed unit');
+  for(const name of ['Hz','kHz','MHz']){
+    const option=document.createElement('option');option.value=name;option.textContent=name;unit.append(option);
   }
+  showSpiSpeed(value,unit,spi.clock_hz);
+  fields.append(value,unit);speed.append(caption,fields);group.append(speed);
   wizardPins.append(group);
   for(const radio of wizardBoard.radios){
     const item=document.createElement('div');item.className='wizard-pin-group';
@@ -195,6 +199,8 @@ document.getElementById('wizard-create').addEventListener('click',async()=>{
   button.disabled=true;
   wizardStatus.textContent='Validating and saving the device…';
   try{
+    wizardBoard.spi.clock_hz=spiSpeedHz(document.getElementById('wizard-spi-value').value,
+      document.getElementById('wizard-spi-unit').value);
     const payload={
       name:wizardName.value.trim(),
       wifi_ssid:wizardWifi.value,
@@ -252,18 +258,22 @@ function updateDeviceConfigActions(d){
   const note=document.getElementById('detail-configuration-note');
   const state=document.getElementById('detail-configuration-state');
   const linkPanel=document.getElementById('detail-link-panel');
-  const locked=!!(d.provisioned || d.physical_id);
+  const installed=!!(d.provisioned || d.physical_id);
+  const pending=!!d.provisioning_pending;
   edit.hidden=!d.configured;
-  edit.disabled=!d.configured || locked;
-  edit.textContent=locked?'Editing locked after installation':'Edit pinout & Wi-Fi';
-  edit.title=locked?'Installed hardware settings cannot be edited in place. Create a new RFLink configuration and reinstall by USB.':'Change saved settings before the first installation';
+  edit.disabled=!d.configured;
+  edit.textContent='Edit pinout & Wi-Fi';
+  edit.title='Change saved hardware and Wi-Fi settings for the next firmware build';
+  document.getElementById('detail-spi-running').textContent=d.online?displaySpiSpeed(d.spi_clock_hz):'Offline / not reported';
+  document.getElementById('detail-spi-build').textContent=displaySpiSpeed(d.build_spi_clock_hz);
   state.textContent=!d.configured?'No local build configuration':
-    locked?'Installed configuration · editing locked':'Not installed · editable';
+    pending?'Changes saved · USB installation required':
+    installed?'Installed configuration · editable':'Not installed · editable';
   note.textContent=!d.configured
-    ? 'This RFLink was found on the network. Its live pinout and Wi-Fi cannot be edited from Builder defaults; create a managed RFLink configuration for a different firmware build.'
-    : locked
-      ? 'This RFLink has been flashed or linked to hardware. Changing GPIO pins or embedded Wi-Fi data would invalidate the installed build. To use different values, create a new device configuration and install its firmware via USB. No running device is changed here.'
-      : 'You can change the saved pinout and Wi-Fi before the first installation. After flashing, the matching hardware settings will be locked for safety.';
+    ? 'Create a managed RFLink configuration to build firmware for this discovered device.'
+    : pending
+      ? 'The running RFLink is unchanged. Build and install by USB on this same ESP32 to apply the saved profile. Back up device settings before USB provisioning.'
+      : 'Edit saved GPIO, SPI or Wi-Fi settings at any time. A changed hardware profile or Wi-Fi provisioning requires a new build and USB installation on the same RFLink.';
   // A successful PC-browser USB flash was intentionally not recorded as a
   // verified installation. Allow the owner to link a *discovered* board even
   // while the saved configuration is still flagged 'Not installed'.

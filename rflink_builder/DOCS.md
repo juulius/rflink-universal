@@ -88,8 +88,8 @@ The local HA-to-RFLink HTTP hop is not encrypted. Keep RFLink on a trusted LAN; 
 
 ## Device settings versus Builder tools (UI clarification)
 
-1. Open **Devices → your RFLink → Advanced** to inspect its hardware identity and saved board profile. Before the first installation, **Edit pinout & Wi-Fi** changes the saved build configuration.
-2. After a device is flashed or linked, editing embedded GPIO and Wi-Fi configuration is **locked**. This is deliberate: a changed board hash or Wi-Fi secret in Builder would not reconfigure the firmware already running on the ESP32. For a different board profile or Wi-Fi provisioning, create a separate RFLink configuration and perform a carefully verified USB installation on the intended board. In-place migration is **not implemented**.
+1. Open **Devices → your RFLink → Advanced → Edit pinout & Wi-Fi** at any time. Enter SPI speed as a number and choose Hz, kHz or MHz.
+2. Save the configuration for the next build. The running profile and physical identity remain unchanged. Build and use USB on the same ESP32 when hardware or provisioning has changed; back up device settings before USB provisioning. OTA still requires an unchanged profile. Live and next-build SPI speed are shown separately.
 3. Open **Defaults & diagnostics** to edit *new-device defaults*, access discovery and inspect Builder RAM. These changes do not change installed RFLinks.
 4. Open **Source & release history** only for developer-source comparisons, previous published releases or recovery. Routine updates remain under **Devices → RFLink → Firmware**. Importing GitHub source is not the same as selecting a published firmware release.
 

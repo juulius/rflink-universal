@@ -26,7 +26,7 @@
         <img class="logo" src="icon.png" alt="RFLink icon">
         <div><h1>RFLink Universal <span>Builder</span></h1><p>Native ESP-IDF firmware · Home Assistant</p></div>
       </div>
-      <div class="header-actions"><button id="header-home" type="button" class="header-action" aria-label="Back to devices" hidden>← Devices</button><button id="header-replay" type="button" class="header-action" aria-label="Open RF Replay" title="Import and analyze RF captures">◉ RF Replay</button><button id="header-settings" type="button" class="header-action" aria-label="Advanced Builder settings" title="Advanced Builder settings">⚙</button><span class="version">v0.6.66</span></div>
+      <div class="header-actions"><button id="header-home" type="button" class="header-action" aria-label="Back to devices" hidden>← Devices</button><button id="header-replay" type="button" class="header-action" aria-label="Open RF Replay" title="Import and analyze RF captures">◉ RF Replay</button><button id="header-settings" type="button" class="header-action" aria-label="Advanced Builder settings" title="Advanced Builder settings">⚙</button><span class="version">v0.6.67</span></div>
     </header>
 
     <div class="banner compact-warning">
@@ -230,6 +230,8 @@
               <p class="minor">The saved board profile and Wi-Fi credentials are used to build firmware. Editing these values does not change a running RFLink.</p>
               <div class="detail-row"><span>Board</span><strong id="detail-board">—</strong></div>
               <div class="detail-row"><span>Device identity</span><strong id="detail-identity-kind">—</strong></div>
+              <div class="detail-row"><span>Running SPI speed</span><strong id="detail-spi-running">—</strong></div>
+              <div class="detail-row"><span>Next build SPI speed</span><strong id="detail-spi-build">—</strong></div>
               <p><strong id="detail-configuration-state">Checking configuration…</strong></p>
               <p id="detail-configuration-note" class="minor" role="status">Device configuration is stored locally.</p>
               <div class="action-row"><button id="detail-edit-config" class="secondary" type="button">Edit pinout &amp; Wi-Fi</button></div>
@@ -391,7 +393,7 @@
         <section id="wizard-finished" hidden>
           <div class="wizard-complete-icon">✓</div>
           <h4 id="wizard-finished-title">RFLink configured</h4>
-          <p class="minor">Your per-device pinout, Wi-Fi and OTA password are saved. A new ESP32-S3 needs its first installation over USB.</p>
+          <p class="minor">Your per-device settings are saved. Build and install to apply them. A changed hardware profile or Wi-Fi provisioning requires USB; the same saved device can be reused.</p>
           <div class="wizard-finish-actions">
             <button class="primary" type="button" id="wizard-finish-build">Build firmware</button>
             <button class="secondary" type="button" id="wizard-finish-later">Do later</button>
@@ -474,7 +476,7 @@
     <section class="card view-section" data-page-section="settings">
       <div class="card-heading"><div class="icon">⚙</div><div><h3>Defaults for new RFLinks</h3><p>Copied only when creating a new RFLink. They do not update an installed device. All settings stay local to Home Assistant.</p></div></div>
       <details id="board-panel"><summary>Configure GPIO pinout, status LED and SPI speed</summary>
-        <div class="settings-row"><label for="board-speed">SPI speed (Hz)</label><input id="board-speed" type="number" min="100000" max="6000000" step="100000" value="200000"></div>
+        <div class="settings-row"><label for="board-speed">SPI speed</label><div class="flex-input"><input id="board-speed" type="number" min="0" step="any" value="200"><select id="board-speed-unit" aria-label="SPI speed unit"><option>Hz</option><option selected>kHz</option><option>MHz</option></select></div></div>
         <div class="pin-grid" id="pin-grid"></div>
         <div class="action-row"><button class="primary" id="board-save">Save hardware profile</button><button class="secondary" id="board-reset">Restore defaults</button></div>
         <p class="minor">The Builder checks duplicate and reserved GPIO pins, including the WS2812 status LED (GPIO48 by default). A different LED pin or SPI/radio pinout changes the board profile hash and may require USB installation. LED brightness and on/off are configured on the RFLink itself.</p>

@@ -117,7 +117,8 @@ class BuilderWiringTests(unittest.TestCase):
         self.assertIn("Firmware tab", html)
         wizard = (ROOT / "rflink_builder/static/wizard.js").read_text("utf-8")
         self.assertIn("d.provisioned || d.physical_id", wizard)
-        self.assertIn("edit.disabled=!d.configured || locked", wizard)
+        self.assertIn("edit.disabled=!d.configured;", wizard)
+        self.assertIn("Changes saved · USB installation required", wizard)
         self.assertIn('<span class="version">v', html)
 
 

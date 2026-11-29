@@ -1,5 +1,12 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.67 (editable installed hardware profiles)
+
+- Edit GPIO, SPI speed and Wi-Fi settings for an existing managed RFLink without creating a second device.
+- Select Hz, kHz or MHz and enter a numeric SPI speed; normalize to whole Hz within the existing 100 kHz–6 MHz board range.
+- Show live and next-build SPI speeds separately. Keep the installed profile identity until an explicitly verified USB write; changed provisioning requires USB, not OTA. Back up device settings before USB provisioning.
+- Keep physical identity, GPIO validity, build revision, artifact and OTA checks. No firmware or live radio changes.
+
 ## v0.6.66 (streaming FIFO RAW evidence)
 
 - Import the new 868 MHz streaming FIFO windows from full diagnostic CSV or individual capture JSON.

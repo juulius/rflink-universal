@@ -114,7 +114,7 @@ function selectDetailTab(tab){
 }
 function currentDetailDevice(){return discoveredDevices.find(d=>d.id===detailDeviceId&&d.managed);}
 function canDeploy(d){
-  return !!(d?.online && d?.has_key && compatibleBuild &&
+  return !!(d?.online && d?.has_key && !d.provisioning_pending && compatibleBuild &&
             compatibleBuild.board_id===d.board_id &&
             compatibleBuild.board_profile_hash===d.board_hash &&
             (!d.configured || (compatibleBuild.builder_device_id===d.id &&
