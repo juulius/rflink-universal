@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "6014e706871b",
+  "source_fingerprint": "ef25ac99ec21",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -376,8 +376,8 @@
     },
     {
       "path": "main/CMakeLists.txt",
-      "bytes": 3133,
-      "sha256": "d3059134fb85794c30684d917661ac4d7d78c8635d2d5f707b5b531ce9c7f311"
+      "bytes": 2678,
+      "sha256": "2cca9555c0d709aaa3d11fbdcbb5ec1285a9a1ff788d765a88672da09d38a0ec"
     },
     {
       "path": "main/idf_component.yml",
@@ -386,8 +386,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 50902,
-      "sha256": "c88e86411d478f6360985adaa345f98fc74028132e16b2633cd862f02c9acaf3"
+      "bytes": 53041,
+      "sha256": "88e4a9492da7b89ab71d5490d555c43fe567bc217a1513c1a9fae9f0c5af0146"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -526,13 +526,13 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 136221,
-      "sha256": "bfb8384335f62dbf308695c2ff458d1c0d0e4d9d5ffdf59341c1378fa38f0498"
+      "bytes": 138340,
+      "sha256": "55317dd02d8137b11b128fd37f9369e14e67bd6174eb3edb2b29ae9dc22a4272"
     },
     {
       "path": "main/rflink_web_ota.hpp",
-      "bytes": 1755,
-      "sha256": "32f92a1770353a1a901a48cce3d59d8174e1d08a188f662fb65a3d900940d4dd"
+      "bytes": 1870,
+      "sha256": "2e42f75b1d24de2ae164347465e07f6050b4234e3c720277afff9b514d4a4a22"
     },
     {
       "path": "main/webui/app.css",
@@ -541,8 +541,8 @@
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 96855,
-      "sha256": "6d9e680a3f803ba7f972bd99509c0fd25eccf25183182f8ab10052ce8050527a"
+      "bytes": 98199,
+      "sha256": "87340bd97f227e3b921b80fc7eb1575b51e1c98253c1ee1d68eb4b9de625f73a"
     },
     {
       "path": "main/webui/index.html",
@@ -841,8 +841,8 @@
     },
     {
       "path": "tests/test_main_syntax.sh",
-      "bytes": 797,
-      "sha256": "68df515db363a7d29f2c30283ff1f9c0bafc0820f86821d96f41f73f9842a2d5"
+      "bytes": 1093,
+      "sha256": "865e6a5c4e7e45e253024589351344a7f1ee8bed3309747a70d1148cccd25e29"
     },
     {
       "path": "tests/test_mqtt_contract.cpp",
@@ -1056,8 +1056,8 @@
     },
     {
       "path": "tests/test_web_syntax.sh",
-      "bytes": 759,
-      "sha256": "3ed04a36f928d451eb19bae9083594d3680b194ad67d915a8d3885b78fa4265c"
+      "bytes": 1065,
+      "sha256": "14917bc1f9266b024c9def892b4f4e5fef3965fb4eeea5997e7ec86e842d75bb"
     },
     {
       "path": "tools/audit_all_sources.py",
