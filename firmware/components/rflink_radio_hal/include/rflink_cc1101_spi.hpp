@@ -57,6 +57,7 @@ class Cc1101SpiBus final {
   esp_err_t read_rx_quality(RadioId id,uint8_t* freqest,uint8_t* lqi,uint8_t* rssi);
   // Opportunistic RX-only telemetry: no waiting for a busy shared SPI lock,
   // short CHIP_RDYn budget, no configuration writes or strobes.
+  esp_err_t try_read_rssi(RadioId id,uint8_t* rssi);
   esp_err_t try_read_rx_activity(RadioId id,uint8_t* rssi,bool* carrier);
   // Caller MUST own this radio's manager lease and stop its prior RX/TX
   // transport first. Bounded IDLE -> RX transition and PLL verification,
