@@ -9,6 +9,7 @@
 #include "freertos/queue.h"
 #include "rflink_rf_profiles.hpp"
 #include "rflink_rx_sink.hpp"
+#include "rflink_rmt_evidence.hpp"
 
 namespace rflink {
 // RMT captures raw pulses, NEVER decodes protocols. No TX, no rolling-code state.
@@ -22,6 +23,7 @@ struct PulseStats {
   uint32_t captures=0;
   uint32_t symbols=0;
   uint32_t queue_drops=0;
+  uint32_t rx_epoch=0; // Current driver epoch, not the epoch of an older queued completion.
   // Boot-local ISR observations, including completions dropped before the worker.
   uint32_t rmt_callback_count=0;
   uint32_t rmt_rearm_success_count=0;
@@ -60,7 +62,7 @@ public:
   // Optional worker-only evidence tap: exact RMT durations before the 30us
   // software filter / synthetic idle tail. Never called from the RMT ISR.
   // stage 0=complete candidate, 1=short, 2=full/incomplete.
-  using CaptureObserver=void (*)(void*,RadioId,const int32_t*,size_t,uint16_t,uint8_t);
+  using CaptureObserver=void (*)(void*,RadioId,const int32_t*,size_t,uint16_t,uint8_t,const RmtCaptureMeta&);
   void set_capture_observer(CaptureObserver fn,void* context){
     capture_observer_=fn;capture_context_=context;
   }
@@ -103,6 +105,7 @@ private:
   // Both the ISR writer and task reader hold this same dedicated mux.
   mutable portMUX_TYPE queue_drop_mux_=portMUX_INITIALIZER_UNLOCKED;
   uint32_t queue_drops_isr_=0;
+  uint32_t rx_epoch_isr_=0;
   uint32_t callback_count_isr_=0;
   uint32_t rearm_success_count_isr_=0;
   uint32_t rearm_failure_count_isr_=0;
