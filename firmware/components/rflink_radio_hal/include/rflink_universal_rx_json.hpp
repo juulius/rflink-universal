@@ -7,6 +7,8 @@
 #include <cstdio>
 
 namespace rflink::universal {
+// Callback consumes each fragment synchronously; it must not retain Text.
+// This is a private export writer, not a compact/shareable report serializer.
 using JsonWrite = bool(*)(void*,Text);
 inline constexpr size_t kMaxUniversalJsonBytes=128u*1024u;
 
