@@ -1,5 +1,5 @@
 #pragma once
-// Migration bridge for the existing retained FIFO evidence path. The ordinary
+// Migration bridge for retained pulse and FIFO evidence. The ordinary
 // consumer owns this staging object; no ISR or dedicated FIFO task may call it.
 // No heap allocation, raw copy or serialization is performed here.
 #include "rflink_universal_rx_finalize.hpp"
@@ -101,9 +101,59 @@ inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
   // inferred from a FIFO window. Preserve precisely what the collector knows.
   return dispatch_capture(c,sink);
 }
+// The pulse adapter borrows the original pre-filter scratch while its
+// metadata lives in a separate shared consumer staging object.
+inline CaptureCheck dispatch_retained_pulses(RetainedCaptureStage& stage,
+    uint32_t boot,uint64_t event_sequence,uint8_t radio,uint32_t frequency_hz,
+    const int32_t* pulses,size_t count,uint8_t outcome,const RmtRawMeta& evidence,
+    RxCaptureSink& sink) {
+  if(outcome>2)return CaptureCheck::conflicting_raw_metadata;
+  if(!stage.begin(boot,event_sequence,radio,frequency_hz,evidence.epoch,
+      evidence.completion_us,RxRawView::pulses(pulses,count)))
+    return CaptureCheck::missing_identity;
+  auto& c=stage.staging();
+  c.time.observed_at_us.set(evidence.completion_us,State::reported,"rmt_completion_callback");
+  c.time.time_basis.set("rmt_completion_callback",State::reported,"receiver_adapter");
+  c.rf.transport.set("gdo_rmt",State::reported,"receiver_adapter");
+  c.rf.modulation.set("ook",State::reported,"configured_receive_profile");
+  c.raw_metadata.original_format.set("signed_pulses_us",State::reported,"legacy_detail_format");
+  c.raw_metadata.capture_phase.set("pre_filter_rmt",State::reported,"receiver_adapter");
+  c.integrity.capture_state.set(outcome==2?"incomplete":"complete_window",State::reported,"rmt_completion");
+  c.integrity.saturation.set(outcome==2,State::reported,"rmt_completion");
+  c.integrity.truncation.set(outcome==2,State::reported,"rmt_completion");
+  // No on-air boundary, bit count, frame verdict or RSSI inference.
+  return dispatch_capture(c,sink);
+}
+
+class LegacyPulseDetailSink final:public RxCaptureSink {
+  DetailStore& store_;
+  uint64_t key_;
+  uint32_t ms_;
+  bool noise_;
+  uint32_t callback_sequence_; // Legacy-only provenance, not capture identity.
+ public:
+  bool saved=false;
+  LegacyPulseDetailSink(DetailStore& store,uint64_t key,uint32_t ms,bool noise,
+                        uint32_t callback_sequence):
+    store_(store),key_(key),ms_(ms),noise_(noise),callback_sequence_(callback_sequence){}
+  void on_capture(const RxCapture& c) override {
+    const auto* radio=c.identity.radio_id.value();
+    const auto* frequency=c.rf.frequency_hz.value();
+    const auto* epoch=c.identity.rx_epoch.value();
+    const auto* observed=c.time.observed_at_us.value();
+    if(c.raw.kind()!=EvidenceKind::signed_pulses_us || !radio || *radio>=2 ||
+       !frequency || *frequency>UINT32_MAX || !epoch || *epoch>UINT32_MAX || !observed)return;
+    const RmtRawMeta meta{*observed,static_cast<uint32_t>(*epoch),callback_sequence_};
+    saved=store_.save_rf(noise_,static_cast<uint8_t>(*radio),key_,ms_,
+      static_cast<uint32_t>(*frequency),c.raw.pulses(),nullptr,c.raw.count(),
+      false,0,0,0,nullptr,0,false,&meta);
+  }
+};
+
 // The existing 4 KiB pre-filter RMT scratch and FIFO staging are mutually
 // exclusive on the same consumer task. No extra PSRAM or stack buffer.
 // Only use the FIFO lease between completed RMT poll/finalize calls.
+// This remains the FIFO fallback when separate shared metadata is unavailable.
 struct PulseScratch { int32_t data[1024]; };
 class RetainedCaptureWorkspace {
   union Storage {
