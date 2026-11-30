@@ -36,6 +36,10 @@ def empty_capture():
     return out
 
 
+def _finite(value):
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
 def _valid(value, spec):
     if "anyOf" in spec:
         return any(_valid(value, sub) for sub in spec["anyOf"])
@@ -43,7 +47,7 @@ def _valid(value, spec):
     if t == "integer":
         return type(value) is int
     if t == "number":
-        return type(value) in (int, float) and math.isfinite(value)
+        return _finite(value)
     if t == "string":
         return isinstance(value, str) and bool(value.strip())
     if t == "boolean":
@@ -124,7 +128,7 @@ def normalize_legacy_capture(obj, meta=None, *, device_scope=None):
     source = obj["capture"] if obj.get("schema") == "rflink-rf-capture-v1" else obj
     meta = meta or {}
     out = empty_capture()
-    phase = cap["capture_phase"]
+    phase = _token(cap["capture_phase"]) or "unknown"
     _identity(out, cap["radio"], cap["boot_id"], cap["sequence"], phase, device_scope)
     if "frequency_hz" in source:
         _reported(out, "rf", "frequency_hz", cap["frequency_hz"])
@@ -174,13 +178,13 @@ def normalize_legacy_capture(obj, meta=None, *, device_scope=None):
     quality = cap.get("quality", {})
     if fmt == "fifo_bytes_hex":
         rssi = quality.get("rssi_dbm")
-        if type(rssi) in (float, int) and math.isfinite(rssi) and -200 <= rssi <= 50:
+        if _finite(rssi) and -200 <= rssi <= 50:
             _reported(out, "quality", "rssi_last_dbm", rssi, "legacy_packet_quality_snapshot")
         lqi = quality.get("lqi")
         if type(lqi) is int and 0 <= lqi <= 127:
             _reported(out, "quality", "lqi", lqi, "legacy_packet_quality_snapshot")
         offset = quality.get("frequency_offset_hz")
-        if type(offset) in (float, int) and math.isfinite(offset):
+        if _finite(offset) and -1000000 <= offset <= 1000000:
             _reported(out, "quality", "frequency_offset_hz", offset, "legacy_packet_quality_snapshot")
     context = cap.get("carrier_context", {})
     if clocked and type(context.get("samples")) is int and context["samples"] > 0:
@@ -208,6 +212,8 @@ def normalize_missing_legacy_event(row, *, device_scope=None):
     """
     out = empty_capture()
     radio = _uint(row.get("radio"))
+    if radio is not None and radio > 255:
+        radio = None
     _identity(out, radio, row.get("boot_id"), row.get("sequence"), "unknown", device_scope)
     # No capture ID from a missing detail: phase/physical linkage not known.
     set_field(out, "identity", "capture_id", state="unavailable",
