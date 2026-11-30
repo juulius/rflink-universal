@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "d023c91d9e92",
+  "source_fingerprint": "41f9fb707908",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -406,8 +406,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 60849,
-      "sha256": "687df63a35f7047826b9f0c8f8d95a2f5e125be452148c28af64a567955fa2bc"
+      "bytes": 60922,
+      "sha256": "272c6ede2c3344300c949a4f0b1ed9fe8ece27153e300cd8bfbed63459a21918"
     },
     {
       "path": "main/rflink_boot_history.hpp",
