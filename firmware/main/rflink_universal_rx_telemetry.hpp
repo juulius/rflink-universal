@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string>
 
 namespace rflink::universal {
 struct MigrationCounters {
@@ -45,4 +46,40 @@ class MigrationTelemetry {
     return snapshot_;
   }
 };
+// Presentation on HTTP only. All three rows use the same schema; an
+// inactive alternate receive transport has null counters, not fake zeros.
+inline std::string migration_snapshot_json(const MigrationSnapshot& s) {
+  if(!s.valid)return "null";
+  std::string json="{\"schema\":\"rflink-rx-migration-v1\",\"counter_scope\":\"boot\","
+    "\"observed_us\":"+std::to_string(s.observed_us)+
+    ",\"metadata_bytes\":"+std::to_string(s.metadata_bytes)+
+    ",\"pulse_workspace_bytes\":"+std::to_string(s.pulse_workspace_bytes)+
+    ",\"system_reserve_bytes\":"+std::to_string(s.system_reserve_bytes)+
+    ",\"detail_capacity_percent\":"+std::to_string(s.detail_capacity_percent)+
+    ",\"radios\":[";
+  for(unsigned radio=0;radio<3;++radio){
+    if(radio)json+=",";
+    const auto& c=s.radios[radio];
+    const bool applicable=s.applicable[radio];
+    const auto number=[applicable](uint64_t n){return applicable?std::to_string(n):std::string("null");};
+    json+="{\"radio_id\":"+std::to_string(radio)+
+      ",\"applicable\":"+(applicable?"true":"false")+
+      ",\"validated_dispatches\":"+number(c.dispatches)+
+      ",\"universal_saved\":"+number(c.universal_saved)+
+      ",\"legacy_saved\":"+number(c.legacy_saved)+
+      ",\"storage_failures\":"+number(c.storage_failures)+
+      ",\"max_dispatch_us\":"+(applicable && c.dispatches?number(c.max_dispatch_us):std::string("null"))+
+      ",\"fallback\":{";
+    static constexpr const char* names[]={"","missing_identity","invalid_raw",
+      "conflicting_raw_metadata","invalid_source_coordinates","invalid_time_interval",
+      "staging_or_detail_unavailable"};
+    for(unsigned reason=1;reason<=6;++reason){
+      if(reason>1)json+=",";
+      json+="\""+std::string(names[reason])+"\":"+number(c.fallback[reason]);
+    }
+    json+="}}";
+  }
+  json+="]}";
+  return json;
+}
 } // namespace rflink::universal
