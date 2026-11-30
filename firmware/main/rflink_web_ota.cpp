@@ -691,6 +691,7 @@ static const char* log_code_name(uint16_t code){
     case rflink::LogCode::rx868_sync_queue_loss: return "868 decoder queue dropped bit blocks";
     case rflink::LogCode::rx868_sync_raw_candidate: return "868 RAW preamble candidate (unverified)";
     case rflink::LogCode::rx868_fifo_stream_raw: return "868 streaming FIFO RAW window (unverified)";
+    case rflink::LogCode::rx_universal_capture_fallback: return "Universal RX capture migration warning";
     case rflink::LogCode::rx868_carrier_raw: return "868 RAW carrier window (unverified)";
     case rflink::LogCode::rx868_carrier_period: return "868 sampled carrier activity (unclassified)";
   }
