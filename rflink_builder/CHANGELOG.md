@@ -1,5 +1,11 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.69 (shifted streaming FIFO patterns)
+
+- Search retained 868 FIFO windows for informative exact bit substrings at arbitrary bit offsets and both polarities.
+- Exclude overlapping source coordinates within a known boot/epoch; report search bounds and untested windows. Pattern matches are not verified messages or devices.
+- Keep historical synchronous comparisons separate. No live firmware change.
+
 ## v0.6.68 (offline streaming FIFO evidence)
 
 - Compare adjacent retained FIFO windows from the same boot, frequency and epoch by byte offset; report exact overlap and conflicting bytes separately.
