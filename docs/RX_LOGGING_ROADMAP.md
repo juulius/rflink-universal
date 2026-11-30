@@ -1,5 +1,61 @@
 # Unified RFLink RX logging and detection roadmap
 
+## Current approved roadmap — 2026-11-30
+
+This section is the current development order, approved by the project owner on 2026-11-30. It supersedes the older phase numbering and receiver assumptions in the historical plan below. Preserve the earlier implementation notes as technical history; do not reactivate retired receivers merely because historical notes describe them.
+
+**Start here in every new development conversation.** Read AGENTS.md, V0_7_STATUS.md, this roadmap, the latest main commits and open PRs. Verify the installed firmware/Builder versions and newest measurements separately. Update this checkpoint when a PR is merged or physical acceptance changes; record the next concrete action. A merged PR or passing host test is not a hardware acceptance result.
+
+### Baseline and evidence
+
+- Main includes PRs #246, #248, #250, #252, #254, #256 and #258; Builder source 0.6.67. PR #260 is open at this checkpoint, testing the pre-#250 fixed-slot RMT backend. Its inspected Actions runs reported action_required; do not merge on that basis alone.
+- Private diagnostic CSV and replay report from 2026-11-29 to 2026-11-30; installed Experimental build 76, approximately 27 h 43 min uptime. Last CSV event 2026-11-30 18:25:32 UTC; last replay capture 18:20:01 UTC. Only aggregate evidence is recorded here, never private CSV, identifiers or raw payloads.
+- All three CC1101 modules present and SPI healthy at the tested local 6 MHz setting (not a change to the repository default). Zero SPI transfer errors. Minimum free internal heap 14,528 bytes; monitor under Wi-Fi/OTA load.
+- 433.42: 81 callbacks and 81 successful rearms, max 48 us, no RMT errors. 433.92: 154 callbacks and 154 successful rearms, max 50 us, two saturated captures, no RMT errors. The dynamic backend therefore did not universally stall; later one-callback observations motivating #260 need a controlled reproduction. No causal conclusion yet.
+- Replay: 641 captures (81 / 60 / 500 by radio), 112 insufficient pulse sequences, 29 no stable timing candidate and 500 FIFO observation-only windows. Zero verified protocols. Four 433.92 captures have 49 signed durations, total duration about 32.15 ms and similar timing; promising repeated signal, not a verified protocol/device. rtl_433 tested 29 eligible inputs, zero models. Preserve private reference samples locally.
+- 868 stream: 478,593,482 bytes read, zero software-buffer dropped bytes, two hardware overflows, five gaps, zero I/O errors, 4,136 slow status pairs, maximum poll gap 19,135 us, peak ring usage 168 of 16,384 bytes. All 500 retained replay FIFO windows are observational evidence, not decoded packets. 980 older 868 RAW entries overwritten; 40 event details missing/expired and export sequence gaps disclosed. Do not equate retention eviction with transport loss or count stream bytes as RF messages.
+- At nominal 38.4 kbit/s the 64-byte hardware FIFO fills in about 13.3 ms from empty; remaining service budget depends on occupancy. A 19.135 ms poll gap is a risk, but the cause of overflows is not established. Investigate Wi-Fi/scheduler/SPI contention rather than asserting causation.
+- No controlled reception-rate or end-to-end RF integrity claim follows from this passive capture.
+
+### Development order and acceptance
+
+| Phase | Current state | Work and exit gate |
+| --- | --- | --- |
+| 1. Native infrastructure | Implemented in large part | Preserve native ESP-IDF, shared SPI ownership, profile identity, Builder, OTA and diagnostics. Verify safe boot, crash history and rollback before release. |
+| 2. RAW logging and offline analysis | Implemented in large part | Preserve current Logviewer, CSV/JSON, 500 RAW records per radio, bounded memory and provenance. Distinguish retention from acquisition loss. Finish FIFO analyzer support and export integrity checks. |
+| 3. Reliable 433 MHz RX | **Current priority** | Review #260 and get required CI green. Compare fixed slots with dynamic arena on identical board/profile/SPI, controlled repeatable known transmissions and passive baseline. Measure callbacks, rearm, saturation, drops, original pulse consistency and heap. If stalled, independently measure GDO2 activity. Select one proven active RMT backend; preserve alternatives in Git. |
+| 4. Reliable 868 MHz RX | Next parallel workstream after isolated 433 A/B | Preserve continuous FIFO streaming. Investigate poll deadlines, slow status pairs, SPI arbitration and Wi-Fi scheduling. Evaluate GDO FIFO threshold wakeup with bounded periodic fallback, no SPI in ISR; validate overflow recovery and epochs. Keep 16 KiB stream ring initially. |
+| 5. Generic signal recognition | Planned | Offline first: analyze FIFO bytes at bit offsets, polarity, informative repeated patterns, carrier trigger duplication and safe overlap using same boot/epoch/offset and exact byte agreement. Never stitch across gaps or assume windows are frames. Improve 433 timing families, distinguish noise from candidates; validate against known signals before changing filters or routing. |
+| 6. Native decoder integration | Planned | Reuse existing Itho/RAMSES-II and 433 codecs and v0.6.6 comparison; require valid framing, length and integrity where available. Host fixtures plus real controlled captures; no automatic device learning from unverified patterns. |
+| 7. Devices and UX | Planned | Simple web-based decoder/device creation, learning wizard, verified device identity, TX with measured RX restoration and Home Assistant integration. Keep local independent operation and normal Logviewer workflow. |
+| 8. Stable release | Planned | Run long-duration physical tests, recovery/OTA/rollback, documentation, release review and retirement of obsolete live paths. Keep history and offline compatibility. Explicit promotion only. |
+
+### Next work items (small independent PRs)
+
+1. Review/finish #260; inspect required CI and any workflow approvals. Do not introduce unrelated receiver changes.
+2. Run physical 433 A/B on identical settings; compare both radios independently. Use a known transmitter per band (e.g. 433.92 doorbell); label test timestamps and count actions, repeats and missed events. Compare latest build with build 76 and the fixed-slot baseline.
+3. Improve 868 service deadline observability and scheduling in a separate PR. Prefer measurement before tuning; evaluate threshold GPIO wakeup plus bounded polling. Verify no SPI in ISR, bounded service and exclusive manager ownership.
+4. Extend offline replay to understand fifo_stream_hex: byte-offset continuity, overlapping windows, informative shifted bit evidence, complete/incomplete and untested states. Maintain historical replay formats. No new live decoder yet.
+5. Investigate double carrier triggers and 433 timing families; identify verified known-device evidence and document remaining uncertainty.
+6. Reconcile stale current-status documentation and diagnostic labels; then advance through decoder/device/TX/release phases.
+
+### Proposed quantitative acceptance targets (not achieved results)
+
+- 72 h passive listening: zero unexpected resets, SPI errors, RMT rearm failures, software queue/ring drops or hardware FIFO overflows during normal RX.
+- At least one suitable known transmitter per frequency and 100 spaced known actions per device, at least 99/100 correctly detected actions using a defined matching rule; do not count retransmitted frames as independent actions. Report false positives and missed actions. A 100-action result is a test target, not a statistical guarantee.
+- Wi-Fi reconnect and web/CSV/JSON load must not stall receivers; test OTA update, rollback and deliberate recovery separately, marking intentional RX gaps.
+- FIFO service margin must be measured against actual occupancy and configured bit rate. Verify monotonic offsets within epochs, explicit gaps, exact exported retained bytes and no unmarked loss; do not require infinite history from bounded rings.
+- Record internal heap minimum, largest block, task stack headroom and buffer peaks under combined load. Do not increase buffers or change modem/SPI settings without evidence.
+- All required source/host and real ESP-IDF checks green before recommending a test build. Hardware evidence is mandatory for promotion. Do not silently deploy or flash.
+
+### Architectural guardrails
+
+One maintained RX path per radio: OOK/RMT on both 433 bands, continuous FIFO streaming on 868 in Experimental; choose the RMT buffering backend on evidence, not preference. RC/Stable policy stays unchanged until explicit promotion. No runtime transport selector, automatic hopping, parallel legacy RX or decoder-specific hardware ownership. Preserve source, immutable releases, historical replay and shared codecs/TX in Git; retire superseded live code only after acceptance. No routine system-log RF spam, no private captures in GitHub, no new protocol migration until reception validation supports it. Keep current tested local SPI setting, RAW capacity and stream ring size unchanged initially.
+
+## Historical roadmap and implementation notes (2026-11-25 onward)
+
+The following sections are retained for engineering provenance. Their status and transport descriptions refer to their original increments, not necessarily today's active build.
+
 Agreed development plan (2026-11-25). The three CC1101 radios use the same logical RX categories and dashboard counters, while their actual receive transports differ. Keep the firmware local, use the same local and trusted Ingress UI, and never gate existing decoders on an unvalidated classification heuristic.
 
 | Phase | Scope | Acceptance |

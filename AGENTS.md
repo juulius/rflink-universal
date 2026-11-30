@@ -1,6 +1,6 @@
 # RFLink Universal — Repository Instructions for AI Agents
 
-Read this file and [docs/V0_7_STATUS.md](docs/V0_7_STATUS.md) **before proposing or changing code**. These instructions apply to the entire repository. When a claim conflicts with the source code or measured results, investigate and describe the discrepancy; do not invent success.
+Read this file, [docs/V0_7_STATUS.md](docs/V0_7_STATUS.md) and the [current approved RX roadmap](docs/RX_LOGGING_ROADMAP.md) **before proposing or changing code**. These instructions apply to the entire repository. When a claim conflicts with the source code or measured results, investigate and describe the discrepancy; do not invent success.
 
 ## Mission and audience
 
@@ -22,7 +22,7 @@ Build a reliable, self-contained RF gateway based on ESP32-S3 N16R8 and **three 
 6. Both received and transmitted actions require traceable diagnostic events; a successful write to SPI/FIFO alone is not proof of an on-air transmission. Never claim on-air success without measurement.
 7. Preserve compatibility with future first-party and user-created decoders and device profiles; maintain a path for promoting user decoders into tested firmware decoders.
 8. Avoid regressions in the working v0.6.6 reference; it is a comparison source, **not the current firmware or documentation specification**.
-9. **One maintained active receive path per radio.** Target: dynamic OOK/RMT capture arenas for both 433 MHz radios and continuous FIFO streaming for 868 MHz within a validated RF profile. Do not add automatic transport hopping, parallel legacy receivers, or new user-facing transport selectors. Keep superseded source and firmware reproducible through immutable Git history/release tags; keep offline replay compatible with old capture formats. Remove retired transport-only code, build switches and UI routes from the active firmware after its replacement passes the relevant validation gates. Until then keep the currently usable receiver intact. See [RX buffering and streaming](docs/RX_BUFFERING_AND_FIFO_STREAM.md).
+9. **One maintained active receive path per radio.** Target: OOK/RMT capture on both 433 MHz radios (select fixed slots or dynamic arenas by controlled hardware validation) and continuous FIFO streaming for 868 MHz within a validated RF profile. Do not add automatic transport hopping, parallel legacy receivers, or new user-facing transport selectors. Keep superseded source and firmware reproducible through immutable Git history/release tags; keep offline replay compatible with old capture formats. Remove retired transport-only code, build switches and UI routes from the active firmware after its replacement passes the relevant validation gates. Until then keep the currently usable receiver intact. See [RX buffering and streaming](docs/RX_BUFFERING_AND_FIFO_STREAM.md).
 
 ## Hardware and configuration
 
@@ -69,7 +69,7 @@ Build a reliable, self-contained RF gateway based on ESP32-S3 N16R8 and **three 
 
 ## Starting a new task
 
-1. Read this file, [README.md](README.md), [docs/V0_7_STATUS.md](docs/V0_7_STATUS.md) and the relevant source.
+1. Read this file, [README.md](README.md), [docs/V0_7_STATUS.md](docs/V0_7_STATUS.md) the [current approved RX roadmap](docs/RX_LOGGING_ROADMAP.md), and the relevant source. Check latest main commits and open PRs; resume the next unfinished roadmap item and update the checkpoint when merge or hardware evidence changes.
 2. Identify whether the request concerns **firmware**, **Builder**, **hardware/BOM** or **documentation**, and check the current implementation.
 3. Make focused changes and tests; keep unrelated or working features intact.
 4. Report changed files, executed tests, limitations and whether the result is safe to build/flash.
