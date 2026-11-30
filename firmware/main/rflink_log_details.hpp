@@ -79,12 +79,14 @@ class DetailStore {
   ~DetailStore(){clear();}
   // Startup only. A 50% attempt is permitted if the full allocation fails.
   // Never fall back to internal SRAM via the embedded allocator.
-  bool configure(unsigned percent=100) {
-    if(ready_ || percent==0 || percent>100)return false;
+  bool configure(unsigned percent=100,size_t system_reserve_bytes=0) {
+    if(ready_ || percent==0 || percent>100 ||
+       system_reserve_bytes>4096 || system_reserve_bytes>=kArenaKiB[4]*1024*percent/100)return false;
     clear();
     for(size_t i=0;i<rings_.size();++i) {
       auto& ring=rings_[i];
       ring.capacity=kArenaKiB[i]*1024*percent/100;
+      if(i==4)ring.capacity-=system_reserve_bytes; // Explicit budget for shared RX metadata.
       ring.bytes=static_cast<uint8_t*>(allocate_(1,ring.capacity));
       if(!ring.bytes){clear();return false;}
     }
