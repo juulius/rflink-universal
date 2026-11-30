@@ -10,6 +10,7 @@
 #include "rflink_native_decoder.hpp"
 #include "rflink_radio_manager.hpp"
 #include "rflink_web_ota.hpp"
+#include "rflink_universal_rx_telemetry.hpp"
 #include "rflink_sync868_live.hpp"
 #include "rflink_mdns.hpp"
 #include "rflink_native_safety.hpp"
@@ -74,6 +75,7 @@ static rflink::LogStore* log_provider=nullptr;
 static rflink::DetailStore* detail_provider=nullptr;
 static rflink::RadioManager* manager_provider=nullptr;
 static const std::atomic<uint32_t>* worker_cycles_provider=nullptr;
+static const rflink::universal::MigrationTelemetry* migration_provider=nullptr;
 // HTTP/diagnostics may run before radio setup. A release/acquire handshake
 // publishes all radio providers and their initial snapshot together.
 static std::atomic<bool> radio_providers_published{false};
@@ -570,6 +572,9 @@ static std::string status_snapshot_json(){
       std::to_string(dc.acurite_609txc_messages)+
       ",\"fineoffset_wh2\":"+
       std::to_string(dc.fineoffset_wh2_messages)+"}";
+    snapshot+=",\"rx_migration\":";
+    snapshot+=radio_ready && migration_provider
+      ?rflink::universal::migration_snapshot_json(migration_provider->snapshot()):"null";
     snapshot+='}';
   }
   return snapshot;
@@ -2571,6 +2576,7 @@ void rflink_set_ook_stats_providers(rflink::OokPulseReceiver* a, rflink::OokPuls
 void rflink_set_decoder_stats_provider(rflink::NativeDecoder* decoder){decoder_stats_provider=decoder;}
 
 void rflink_set_rx_worker_cycles_provider(const std::atomic<uint32_t>* counter){worker_cycles_provider=counter;}
+void rflink_set_universal_migration_provider(const rflink::universal::MigrationTelemetry* telemetry){migration_provider=telemetry;}
 
 void rflink_set_spi_stats_provider(const rflink::Cc1101SpiBus* bus){spi_provider=bus;}
 

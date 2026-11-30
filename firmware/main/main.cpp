@@ -22,6 +22,8 @@
 // no live acquisition or export call is connected in phase B2.
 #include "rflink_universal_rx_json.hpp"
 #include "rflink_universal_rx_bridge.hpp"
+#include "rflink_universal_rx_budget.hpp"
+#include "rflink_universal_rx_telemetry.hpp"
 #include "rflink_rmt_rx.hpp"
 #include "rflink_ook_rx.hpp"
 #include "rflink_native_decoder.hpp"
@@ -85,11 +87,9 @@ static rflink::DetailStore* detail_logs=nullptr;
 // No allocation in the acquisition task; the previous PSRAM budget is unchanged.
 static rflink::universal::RetainedCaptureWorkspace* universal_workspace=nullptr;
 static rflink::universal::RetainedCaptureStage* universal_metadata=nullptr;
-struct UniversalMigrationCounters {
-  uint64_t fallback[7]={}; // CaptureCheck 1..5, unavailable=6
-  uint64_t storage_failures=0,dispatches=0;
-};
-static UniversalMigrationCounters universal_counts[3]{};
+static rflink::universal::MigrationSnapshot universal_state{};
+static auto& universal_counts=universal_state.radios;
+static rflink::universal::MigrationTelemetry universal_telemetry;
 #if RFLINK_ENABLE_SYNC_868_BENCH
 // The radio RX worker ONLY performs a zero-wait copy to a fixed queue.
 // All codec work runs in a separate, lower-priority FreeRTOS task.
@@ -369,18 +369,18 @@ static void finalize_433_capture(){
   if(universal_metadata){
     LegacyPulseDetailSink sink(*detail_logs,kPreFilterKey|seq,c.ms,noise,
                               raw_meta.callback_sequence);
+    const auto started_us=static_cast<uint64_t>(esp_timer_get_time());
     const auto result=dispatch_retained_pulses(*universal_metadata,rflink::time_boot_id(),
         seq,radio,frequency,pending433_pulses,c.count,c.stage,raw_meta,sink);
     if(result==CaptureCheck::ok){
-      ++stats.dispatches;
-      if(!sink.saved)++stats.storage_failures;
+      stats.note_dispatch(sink.saved,static_cast<uint64_t>(esp_timer_get_time())-started_us);
       return;
     }
     ++stats.fallback[static_cast<unsigned>(result)];
   }else ++stats.fallback[6];
-  if(!detail_logs->save_rf(noise,radio,kPreFilterKey|seq,c.ms,
+  stats.note_legacy_save(detail_logs->save_rf(noise,radio,kPreFilterKey|seq,c.ms,
       frequency,pending433_pulses,nullptr,c.count,
-      false,0,0,0,nullptr,0,false,&raw_meta))++stats.storage_failures;
+      false,0,0,0,nullptr,0,false,&raw_meta));
 }
 // This observer is deliberately protocol-independent and receives no bytes,
 // device identities or rolling keys. A driver result is never "on-air proof".
@@ -699,6 +699,11 @@ void radio_rx_task(void*) {
   static_assert(kPollDelayTicks>=1,"RX worker must allow idle task to run");
   uint32_t last_recovery_ms=boot_uptime_ms();
   uint32_t last_capture_summary_ms=last_recovery_ms;
+  uint32_t last_migration_snapshot_ms=last_recovery_ms;
+  universal_state.applicable={{ook433a!=nullptr,ook433b!=nullptr,rx868stream!=nullptr}};
+  universal_state.valid=true;
+  universal_state.observed_us=static_cast<uint64_t>(esp_timer_get_time());
+  (void)universal_telemetry.try_publish(universal_state);
 #if RFLINK_ENABLE_SYNC_868_BENCH
   uint32_t last_sync_bench_log_ms=last_recovery_ms;
 #endif
@@ -724,6 +729,7 @@ void radio_rx_task(void*) {
         if((universal_metadata || universal_workspace) && !pending433.active){
           // Prefer the shared metadata stage; the old FIFO lease is only
           // a fallback. Neither can overwrite a pending pulse capture.
+          const auto started_us=static_cast<uint64_t>(esp_timer_get_time());
           CaptureCheck result;
           bool saved=false;
           if(universal_metadata){
@@ -740,16 +746,16 @@ void radio_rx_task(void*) {
           }
           if(universal_workspace)pending433_pulses=universal_workspace->pulses();
           if(result==CaptureCheck::ok){
-            ++migration.dispatches;
-            if(!saved)++migration.storage_failures;
+            migration.note_dispatch(saved,static_cast<uint64_t>(esp_timer_get_time())-started_us);
             return;
           }
           ++migration.fallback[static_cast<unsigned>(result)];
         }else ++migration.fallback[6];
         // During migration a rejected envelope is not a reason to discard
         // original evidence. The existing detail store remains authoritative.
-        if(!detail_logs->save_fifo_stream(kKey|seq,ms,w.bytes.data(),w.size,meta))
-          ++migration.storage_failures;
+        // Malformed size must never make the fallback read beyond the collector.
+        migration.note_legacy_save(w.size<=w.bytes.size() &&
+          detail_logs->save_fifo_stream(kKey|seq,ms,w.bytes.data(),w.size,meta));
       };
       rflink::FifoStreamChunk chunk{};
       for(unsigned n=0;n<8 && rx868stream->pop(chunk);++n)
@@ -801,6 +807,10 @@ void radio_rx_task(void*) {
       log_capture_outcomes();
       log_universal_capture_outcomes();
     }
+    if(uint32_t(now_ms-last_migration_snapshot_ms)>=1000u){
+      universal_state.observed_us=static_cast<uint64_t>(esp_timer_get_time());
+      if(universal_telemetry.try_publish(universal_state))last_migration_snapshot_ms=now_ms;
+    }
     rflink::time_service_poll(); // at most one NVS time-anchor write per boot
     rx_worker_cycles.fetch_add(1,std::memory_order_relaxed);
     vTaskDelay(kPollDelayTicks);
@@ -842,7 +852,6 @@ extern "C" void app_main(void) {
       &log_psram_alloc,&log_psram_free);
     // Preserve at least 4 MiB of *currently free* PSRAM for future features,
     // networking and decoders; the fixed 30% limit is only an upper bound.
-    const size_t psram_spare=heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     constexpr size_t kFreeFloor=4*1024*1024;
     constexpr size_t kFullArenas=2368*1024;
     constexpr size_t kStageBytes=1024*sizeof(int32_t);
@@ -851,34 +860,42 @@ extern "C" void app_main(void) {
     constexpr size_t kMetadataBytes=sizeof(rflink::universal::RetainedCaptureStage);
     static_assert(kMetadataBytes<=4096,"Universal metadata staging exceeds budget");
     // Reserve only the shortfall from the System detail arena, never RF arenas.
-    // Allocate before configuring arenas so a refused allocation leaves old capacity.
+    // Try full RF capacity with and without metadata before reducing arenas.
     constexpr size_t kTotalFull=sizeof(rflink::DetailStore)+kFullArenas+kStageBytes+kMetadataBytes;
     constexpr size_t kReserveFull=kTotalFull>rflink::DetailStore::kMaxBudgetBytes
       ?kTotalFull-rflink::DetailStore::kMaxBudgetBytes:0;
     static_assert(kReserveFull<=4096,"System reservation exceeds limit");
-    if(psram_spare>=kFreeFloor+kFullArenas/2+kStageBytes+kMetadataBytes){
-      void* metadata=heap_caps_calloc(1,kMetadataBytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-      if(metadata)universal_metadata=new(metadata) rflink::universal::RetainedCaptureStage();
-    }
-    const auto configure_details=[&](size_t reserve){
-      const size_t free_now=heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-      return (free_now>=kFreeFloor+kFullArenas-reserve+kStageBytes &&
-              detail_logs->configure(100,reserve)) ||
-             (free_now>=kFreeFloor+kFullArenas/2+kStageBytes &&
-              detail_logs->configure(50));
-    };
-    bool configured=configure_details(universal_metadata?kReserveFull:0);
-    if(!configured && universal_metadata){
-      universal_metadata->~RetainedCaptureStage();
-      heap_caps_free(universal_metadata);universal_metadata=nullptr;
-      configured=configure_details(0); // Migration must not disable legacy storage.
-    }
+    const bool configured=rflink::universal::configure_preferred_details(
+      [&](unsigned percent,bool with_metadata){
+        const size_t reserve=with_metadata && percent==100?kReserveFull:0;
+        const size_t arenas=kFullArenas*percent/100-reserve;
+        const size_t metadata_bytes=with_metadata?kMetadataBytes:0;
+        if(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)<
+           kFreeFloor+arenas+kStageBytes+metadata_bytes)return false;
+        if(with_metadata){
+          void* memory=heap_caps_calloc(1,kMetadataBytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+          if(!memory)return false;
+          universal_metadata=new(memory) rflink::universal::RetainedCaptureStage();
+        }
+        if(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)>=kFreeFloor+arenas+kStageBytes &&
+           detail_logs->configure(percent,reserve)){
+          universal_state.metadata_bytes=metadata_bytes;
+          universal_state.system_reserve_bytes=reserve;
+          universal_state.detail_capacity_percent=percent;
+          return true;
+        }
+        if(universal_metadata){
+          universal_metadata->~RetainedCaptureStage();
+          heap_caps_free(universal_metadata);universal_metadata=nullptr;
+        }
+        return false;
+      });
     if(!configured){
       detail_logs->~DetailStore();heap_caps_free(detail_memory);
       detail_logs=nullptr;
     }else{
       const size_t metadata_bytes=universal_metadata?kMetadataBytes:0;
-      const size_t reserve=universal_metadata?kReserveFull:0;
+      const size_t reserve=universal_state.system_reserve_bytes;
       (void)reserve;(void)metadata_bytes; // Host syntax stubs discard log arguments.
       const auto stats=detail_logs->stats();
       size_t bytes=0;
@@ -899,6 +916,7 @@ extern "C" void app_main(void) {
     if(memory){
       universal_workspace=new(memory) rflink::universal::RetainedCaptureWorkspace();
       pending433_pulses=universal_workspace->pulses();
+      universal_state.pulse_workspace_bytes=sizeof(rflink::universal::RetainedCaptureWorkspace);
     }
   }
   if(!detail_logs || !pending433_pulses)
@@ -1077,6 +1095,7 @@ extern "C" void app_main(void) {
   rflink_set_fifo_stream_provider(rx868stream);
   rflink_set_decoder_stats_provider(&decoder);
   rflink_set_rx_worker_cycles_provider(&rx_worker_cycles);
+  rflink_set_universal_migration_provider(&universal_telemetry);
   rflink_set_ook_stats_providers(&ook_a,&ook_b);
   // Publish the radio state to the already-running HTTP service only after
   // all providers have been initialized. This prevents the diagnostic task
