@@ -205,6 +205,10 @@ esp_err_t Cc1101SpiBus::read_rx_quality(RadioId id,uint8_t* freqest,
   if(e==ESP_OK)e=read_status_register(id,0x34,rssi); // RSSI
   return e;
 }
+esp_err_t Cc1101SpiBus::try_read_rssi(RadioId id,uint8_t* rssi){
+  if(!rssi)return ESP_ERR_INVALID_ARG;
+  return read_status_register(id,0x34,rssi,true);
+}
 esp_err_t Cc1101SpiBus::try_read_rx_activity(RadioId id,uint8_t* rssi,bool* carrier){
   if(!rssi || !carrier)return ESP_ERR_INVALID_ARG;
   uint8_t raw=0,status=0;
