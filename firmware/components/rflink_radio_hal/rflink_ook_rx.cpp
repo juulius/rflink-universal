@@ -1,6 +1,7 @@
 #include "rflink_ook_rx.hpp"
 #include "rflink_rf_profiles.hpp"
 #include "esp_log.h"
+#include "esp_timer.h"
 namespace rflink {
 namespace {
 constexpr uint8_t kSidle=0x36;
@@ -107,5 +108,14 @@ void OokPulseReceiver::poll_once(){
   if(!operation_lock_ || xSemaphoreTake(operation_lock_,0)!=pdTRUE)return;
   SemRelease guard{operation_lock_};
   capture_.poll_once();
+  // Optional telemetry only after draining a completion, with no waiting
+  // for SPI and no writes. Same lock as RX lifecycle and TX handover.
+  if(!capture_.stats().listening)return;
+  const auto begin=static_cast<uint64_t>(esp_timer_get_time());
+  if(begin-last_rssi_attempt_us_<10000u)return;
+  last_rssi_attempt_us_=begin;
+  uint8_t raw=0;
+  const auto e=bus_.try_read_rssi(radio_,&raw);
+  capture_.note_rssi_sample(begin,static_cast<uint64_t>(esp_timer_get_time()),e==ESP_OK,raw);
 }
 } // namespace rflink
