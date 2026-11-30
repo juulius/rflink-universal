@@ -548,6 +548,10 @@ static std::string status_snapshot_json(){
       snapshot+=prefix+"_raw_short_only\":"+std::to_string(short_only);
       snapshot+=prefix+"_last_raw_pulses\":"+std::to_string(stats.last_raw_pulses);
       snapshot+=prefix+"_last_filtered_pulses\":"+std::to_string(stats.last_filtered_pulses);
+      snapshot+=prefix+"_rssi_samples\":"+std::to_string(stats.rssi_samples);
+      snapshot+=prefix+"_rssi_missed\":"+std::to_string(stats.rssi_missed);
+      snapshot+=prefix+"_rssi_sample_us\":"+std::to_string(stats.rssi_sample_us);
+      snapshot+=prefix+"_rssi_dbm_x2\":"+(stats.rssi_valid && stats.listening?std::to_string(stats.rssi_dbm_x2):std::string("null"));
       snapshot+=prefix+"_rmt_callback_count\":"+std::to_string(stats.rmt_callback_count);
       // A/B baseline restores the previous three fixed receive slots.
       // Do not report retired dynamic-arena counters as zero measurements.
@@ -791,6 +795,12 @@ static bool valid_rf_detail_size(const rflink::DetailSnapshot& detail,
   return detail.size==expected ||
     (clocked && detail.size==expected+sizeof(rflink::CaptureCarrierContext));
 }
+static std::string ook_rssi_json(const rflink::RfDetailMeta& meta){
+  return std::string("{\"time_basis\":\"estimated_rmt_interval\",\"samples\":")+
+    std::to_string(meta.ook_rssi_samples)+
+    ",\"min_rssi_dbm_x2\":"+(meta.ook_rssi_samples?std::to_string(meta.ook_rssi_min_dbm_x2):std::string("null"))+
+    ",\"max_rssi_dbm_x2\":"+(meta.ook_rssi_samples?std::to_string(meta.ook_rssi_max_dbm_x2):std::string("null"))+"}";
+}
 static std::string carrier_context_json(const rflink::DetailSnapshot& detail,
                                         const rflink::RfDetailMeta& meta){
   const size_t offset=sizeof(meta)+meta.count;
@@ -907,6 +917,7 @@ static esp_err_t raw_capture_get(httpd_req_t* req) {
       result+="\"carrier_context\":"+carrier_context_json(*detail,meta)+",";
     }
     if(detail->format==rflink::DetailFormat::pulses){
+      result+="\"ook_rssi\":"+ook_rssi_json(meta)+",";
       result+="\"pulses_us\":[";
       for(size_t i=0;i<meta.count;++i){
         int32_t value=0;
@@ -1228,6 +1239,7 @@ static bool export_copy_detail(const rflink::LogRecord& e,
   if(unified)json+=",\"decoder_input_count\":"+std::to_string(e.rx_decoder_count)+
                    ",\"rmt_symbols\":"+std::to_string(e.profile);
   if(pulses){
+    json+=",\"ook_rssi\":"+ook_rssi_json(meta);
     json+=",\"pulses_us\":[";
     for(size_t i=0;i<meta.count;++i){
       int32_t duration=0;
