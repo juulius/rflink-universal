@@ -1,3 +1,7 @@
+## Streaming FIFO shifted pattern evidence — source, CI pending (Builder 0.6.69)
+
+Offline FIFO-only comparison uses the existing informative 48-bit seed search with normal and inverted polarity. It examines up to 128 distinct windows (up to 4096 bits each, 32 seed extensions per pair, 40 reported pairs), explicitly counts excluded/untested windows and skips all known same-boot/epoch pairs with overlapping source byte ranges. Single-device exports only; missing provenance and nearby times are not independent-transmission proof. Historical synchronous results remain separate; no stitching, decoder validation, live RF settings or firmware changes. Full and compact replay reports expose the bounded observations. Synthetic tests added; CI pending.
+
 ## Offline FIFO integrity observations — source, CI pending (Builder 0.6.68)
 
 The offline Analyzer reports per-window bit counts, ones, transitions, longest constant run and FF/zero bytes for `fifo_stream_hex`. Adjacent windows sorted by offset within the same radio/frequency/known boot/epoch are compared only over overlapping bytes; exact and conflicting overlaps are reported separately. Duplicates are excluded from aggregate counts. Missing boot identity excludes offset comparison. Only single-device exports are suitable; adjacent comparisons are not exhaustive. Gaps between retained windows do not prove RX loss. No stitching, new protocol verdict, firmware or radio changes. Full and compact reports and the existing replay UI expose the summary. Synthetic tests added; CI and board evidence pending.

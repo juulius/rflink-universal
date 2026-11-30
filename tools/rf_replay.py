@@ -912,6 +912,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
         "rf868_insights": rf868_insights,
         "fifo_stream_insights": fifo_stream_insights,
         "rf868_similarity": compare_windows(captures),
+        "fifo_stream_similarity": compare_windows(captures, fifo=True),
         "ramses_prefix_insights": ramses_prefixes,
         "signal_families": signal_families,
         "rtl433_comparison": rtl433_report,

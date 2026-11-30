@@ -6,6 +6,7 @@ MAX_WINDOWS = 128
 MAX_BITS = 4096
 MAX_SEEDS_PER_PAIR = 32
 MAX_MATCHES = 40
+INVERT = str.maketrans('01', '10')
 
 
 def informative(bits):
@@ -42,12 +43,25 @@ def time_relation(a, b):
     return ('nearby_possible_overlap' if gap <= 100 else 'separated_observations'), gap
 
 
-def compare_windows(captures):
+def same_fifo_extent(a, b):
+    """Known shared coordinates imply possible duplicate source bytes."""
+    boot_a, boot_b = a.get('boot_id'), b.get('boot_id')
+    if (type(boot_a) not in (int, str) or type(boot_b) not in (int, str)
+            or not str(boot_a).strip() or str(boot_a).strip() != str(boot_b).strip()
+            or a['stream_epoch'] != b['stream_epoch']):
+        return False
+    start_a, start_b = a['stream_offset'], b['stream_offset']
+    return max(start_a, start_b) < min(start_a + a['count'], start_b + b['count'])
+
+
+def compare_windows(captures, *, fifo=False):
     windows, seen, counts = [], set(), Counter()
+    formats = ('fifo_stream_hex',) if fifo else ('carrier_bits_hex', 'clocked_bits_hex')
     for cap in captures:
-        if cap.get('format') not in ('carrier_bits_hex', 'clocked_bits_hex') or cap.get('radio') != 2:
+        if cap.get('format') not in formats or cap.get('radio') != 2:
             continue
-        ident = cap['capture_id']
+        ident = (cap['capture_id'], cap['stream_epoch'], cap['stream_offset'],
+                 cap['trigger_offset'], cap['incomplete']) if fifo else cap['capture_id']
         if ident in seen:
             counts['duplicate_rows_ignored'] += 1
             continue
@@ -62,33 +76,43 @@ def compare_windows(captures):
             counts['skipped_window_limit'] += 1
             continue
         bits = ''.join(f'{b:08b}' for b in raw)[:n]
-        windows.append((cap, bits, seed_index(bits)))
+        index = seed_index(bits)
+        windows.append((cap, bits, index,
+                        {seed.translate(INVERT): pos for seed, pos in index.items()} if fifo else {}))
     counts['compared_windows'] = len(windows)
     matches = []
-    for i, (a, x, ix) in enumerate(windows):
-        for b, y, iy in windows[i+1:]:
+    for i, (a, x, ix, _) in enumerate(windows):
+        for b, y, iy, inv_iy in windows[i+1:]:
             if a['frequency_hz'] != b['frequency_hz']:
                 continue
+            if fifo and same_fifo_extent(a, b):
+                counts['pairs_skipped_shared_offsets'] += 1
+                continue
             counts['pairs_checked'] += 1
-            common = ix.keys() & iy.keys()
+            # Same-polarity and inverted seeds are both bounded by the same
+            # extension budget. Never compare the same source offsets as
+            # independent repetition evidence.
+            common = [(ix[s], iy[s], False) for s in ix.keys() & iy.keys()]
+            if fifo:
+                common.extend((ix[s], inv_iy[s], True) for s in ix.keys() & inv_iy.keys())
             if not common:
                 continue
             covered = []
             best = None
-            for seed in sorted(common, key=lambda s: (ix[s], iy[s])):
-                p, q = ix[seed], iy[seed]
-                if any(lo <= p and p+SEED <= hi and q-p == delta for lo, hi, delta in covered):
+            for p, q, inverted in sorted(common):
+                if any(lo <= p and p+SEED <= hi and q-p == delta and inv == inverted
+                       for lo, hi, delta, inv in covered):
                     continue
                 if len(covered) >= MAX_SEEDS_PER_PAIR:
                     counts['pairs_seed_limited'] += 1
                     break
                 lo, hi = p, p+SEED
                 delta = q-p
-                while lo > 0 and lo+delta > 0 and x[lo-1] == y[lo+delta-1]:
+                while lo > 0 and lo+delta > 0 and (x[lo-1] != y[lo+delta-1]) == inverted:
                     lo -= 1
-                while hi < len(x) and hi+delta < len(y) and x[hi] == y[hi+delta]:
+                while hi < len(x) and hi+delta < len(y) and (x[hi] != y[hi+delta]) == inverted:
                     hi += 1
-                covered.append((lo, hi, delta))
+                covered.append((lo, hi, delta, inverted))
                 if informative(x[lo:hi]) and (best is None or hi-lo > best['matched_bits']):
                     relation, gap = time_relation(a, b)
                     best = {'capture_a':a['capture_id'], 'capture_b':b['capture_id'],
@@ -96,8 +120,12 @@ def compare_windows(captures):
                             'format_a':a['format'], 'format_b':b['format'],
                             'time_relation':relation, 'gap_ms':gap,
                             'protocol_verified':False}
+                    if fifo:
+                        best['polarity'] = 'inverted' if inverted else 'same'
             if best:
                 counts['matching_pairs'] += 1
+                if fifo:
+                    counts[best['polarity']+'_polarity_pairs'] += 1
                 counts[best['time_relation']+'_pairs'] += 1
                 matches.append(best)
     matches.sort(key=lambda m:(-m['matched_bits'],m['capture_a'],m['capture_b']))
@@ -106,7 +134,9 @@ def compare_windows(captures):
     return {'version':1,'summary':dict(counts),'matches':matches[:MAX_MATCHES],
             'limits':{'seed_bits':SEED,'max_windows':MAX_WINDOWS,'max_bits':MAX_BITS,
                       'max_seeds_per_pair':MAX_SEEDS_PER_PAIR,'max_reported_pairs':MAX_MATCHES},
-            'notes':['Exact same-polarity substrings only; low-complexity and ambiguous seeds excluded.',
+            'notes':(['FIFO single-device exports only; same-boot/epoch overlapping offset pairs excluded.',
+                      'Same or inverted exact substrings; no stitching, frame or device identification.'] if fifo else []) +
+                    ['Exact substrings only; low-complexity and ambiguous seeds excluded.',
                      'Offsets are positions in captured windows, not protocol fields.',
                      'Nearby observations within 100 ms may overlap; separate timestamps do not prove separate transmissions.',
                      'No raw bits exported. Bounded search may miss matches; no match is not proof of different devices.']}
