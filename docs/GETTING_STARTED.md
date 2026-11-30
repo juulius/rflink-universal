@@ -299,3 +299,6 @@ New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export
 
 
 **433 MHz regression test:** the current test increment restores the earlier fixed-slot RMT receive backend. Keep your existing SPI speed and hardware profile. Build and install the next validated Experimental image, operate a known 433 MHz transmitter several times, and export the ordinary full diagnostic CSV. The 868 MHz streaming path and RAW logging remain unchanged. This is a controlled A/B test, not a proven hardware fix.
+
+
+**Offline FIFO evidence (Builder 0.6.68):** Import a full diagnostics CSV from one RFLink in RF Replay. Compare retained streaming FIFO window overlaps and inspect FF/zero-byte counts. Conflicting overlapping bytes warrant investigation; identical bytes support export consistency, not on-air correctness. No additional device connection or decoder is needed for these observations. Windows may omit data between carrier triggers by design.
