@@ -20,7 +20,7 @@ constexpr uint32_t kRequestedFilterNs=kRequestedFilterUs*1000u;
 constexpr uint32_t kIdleNs=5000000;       // v0.6.6 idle=5ms
 constexpr uint32_t kMaxHardwareFilterTicks=255u;
 static_assert(kRequestedFilterUs>0 && kResolutionHz==1000000);
-struct Completion { uint32_t symbols; uint8_t slot; };
+struct Completion { uint32_t symbols; uint8_t slot; RmtCaptureMeta meta; };
 }
 RmtPulseRx::~RmtPulseRx(){ (void)stop(); }
 bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_event_data_t* data, void* ctx){
@@ -28,7 +28,10 @@ bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_ev
   if(!self || !self->done_ || !self->free_slots_ || !data)return false;
   const uint64_t callback_us=static_cast<uint64_t>(esp_timer_get_time());
   BaseType_t woke=pdFALSE;
-  const Completion event{static_cast<uint32_t>(data->num_symbols),self->active_slot_isr_};
+  // The ISR alone advances the epoch while the channel is enabled.
+  // Tag the queued event BEFORE any loss or rearm changes the next epoch.
+  const Completion event{static_cast<uint32_t>(data->num_symbols),self->active_slot_isr_,
+    {callback_us,self->rx_epoch_isr_,self->callback_count_isr_+1u}};
   uint8_t next_slot=0;
   bool queued=false;
   // Rotate only to a FREE slot: queued/worker-owned buffers are immutable.
@@ -57,6 +60,7 @@ bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_ev
   const uint64_t elapsed_us=finished_us>=callback_us?finished_us-callback_us:0;
   portENTER_CRITICAL_ISR(&self->queue_drop_mux_);
   ++self->callback_count_isr_;
+  if(!queued || data->num_symbols>=kMaxSymbols || armed!=ESP_OK)++self->rx_epoch_isr_;
   self->last_callback_us_isr_=callback_us;
   if(armed==ESP_OK){
     ++self->rearm_success_count_isr_;
@@ -112,6 +116,7 @@ esp_err_t RmtPulseRx::start(RadioId radio){
   }
   portENTER_CRITICAL(&queue_drop_mux_);
   rearm_error_isr_=0;
+  ++rx_epoch_isr_; // New receive session before the first possible callback.
   portEXIT_CRITICAL(&queue_drop_mux_);
 
   // ESPHome remote_receiver_rmt.cpp clamps the configured filter against
@@ -282,7 +287,7 @@ void RmtPulseRx::poll_once(){
   if(capture_observer_ && n>0) {
     const uint8_t stage=!complete?2u:(n<2?1u:0u);
     capture_observer_(capture_context_,radio_,copy,n,
-                      static_cast<uint16_t>(event.symbols),stage);
+                      static_cast<uint16_t>(event.symbols),stage,event.meta);
   }
   // Match Radio Gaga/ESPHome: remove <30us RF glitches *in software*.
   // The native RMT backend must use the much smaller hardware-safe
@@ -324,6 +329,7 @@ PulseStats RmtPulseRx::stats() const {
   PulseStats snapshot=stats_;
   portENTER_CRITICAL(&queue_drop_mux_);
   snapshot.queue_drops=queue_drops_isr_;
+  snapshot.rx_epoch=rx_epoch_isr_;
   snapshot.rmt_callback_count=callback_count_isr_;
   snapshot.rmt_rearm_success_count=rearm_success_count_isr_;
   snapshot.rmt_rearm_failure_count=rearm_failure_count_isr_;

@@ -97,6 +97,26 @@ int main() {
   assert(!store->save_text(3,100,"no",2));
   assert(!store->copy(2,1,9000,snapshot.get())); // wrong radio
 
+  // Maximum-sized pre-filter pulse details preserve the original payload
+  // and a bounded completion-local provenance trailer.
+  std::vector<int32_t> full(1024,120);
+  const uint64_t epoch_key=(uint64_t(3)<<62)|113;
+  const RmtRawMeta provenance{123456789,7,42};
+  assert(store->save_rf(false,1,epoch_key,12401,433920000,
+    full.data(),nullptr,full.size(),false,0,0,0,nullptr,0,false,&provenance));
+  assert(store->copy(1,1,epoch_key,snapshot.get()));
+  assert(snapshot->size==sizeof(RfDetailMeta)+full.size()*sizeof(int32_t)+sizeof(RmtRawMeta));
+  assert(std::memcmp(snapshot->bytes.data()+sizeof(RfDetailMeta),
+    full.data(),full.size()*sizeof(int32_t))==0);
+  RmtRawMeta copied{};
+  std::memcpy(&copied,snapshot->bytes.data()+sizeof(RfDetailMeta)+full.size()*sizeof(int32_t),
+    sizeof(copied));
+  assert(copied.completion_us==123456789 && copied.epoch==7 && copied.callback_sequence==42);
+  assert(!store->save_rf(false,1,123,12401,433920000,
+    full.data(),nullptr,full.size(),false,0,0,0,nullptr,0,false,&provenance));
+  assert(!store->save_rf(false,2,epoch_key,12401,868300000,
+    nullptr,fifo,63,false,0,0,0,nullptr,0,false,&provenance));
+
   // A frame that does not fit must be rejected without removing old records.
   auto before_reject=store->stats();
   assert(!store->save_rf(false,0,500,1,433420000,pulses.data(),nullptr,1025));

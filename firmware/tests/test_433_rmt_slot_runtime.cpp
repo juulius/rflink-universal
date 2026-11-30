@@ -21,6 +21,7 @@ struct PreFilterEvidence {
   uint16_t symbols=0;
   uint8_t stage=255;
   std::vector<int32_t> durations;
+  rflink::RmtCaptureMeta meta;
 };
 struct CaptureSink : rflink::RxFrameSink {
   std::vector<std::vector<int32_t>> frames;
@@ -107,12 +108,14 @@ int main(){
   std::vector<PreFilterEvidence> captures;
   rx.set_frame_sink(&sink);
   rx.set_capture_observer([](void* ctx,rflink::RadioId,const int32_t* pulses,
-                             size_t count,uint16_t symbols,uint8_t stage){
+                             size_t count,uint16_t symbols,uint8_t stage,const rflink::RmtCaptureMeta& meta){
     auto& out=*static_cast<std::vector<PreFilterEvidence>*>(ctx);
-    out.push_back({count,symbols,stage,{pulses,pulses+count}});
+    out.push_back({count,symbols,stage,{pulses,pulses+count},meta});
   },&captures);
   assert(rx.start(rflink::RadioId::rf43392)==ESP_OK && arm_count==1);
   assert(rx.stats().rmt_callback_count==0 && rx.stats().rmt_rearm_success_count==0);
+  const auto initial_epoch=rx.stats().rx_epoch;
+  assert(initial_epoch!=0);
   auto* first_slot=current_buffer;
   emit(2,100);
   assert(current_buffer!=first_slot && arm_count==2);
@@ -130,12 +133,16 @@ int main(){
   emit(2,300);
   assert(current_buffer==third_slot && rx.stats().queue_drops==1 && arm_count==4);
   assert(rx.stats().rmt_callback_count==3 && rx.stats().rmt_rearm_success_count==3);
+  assert(rx.stats().rx_epoch==initial_epoch+1);
   assert(rx.stats().rmt_rearm_total_us==25); // Dropped completion is measured too.
   rx.poll_once();
   rx.poll_once();
   assert(sink.frames.size()==2);
   assert(captures.size()==2 && captures[0].pulses==4);
   assert(captures[0].symbols==2 && captures[0].stage==0);
+  assert(captures[0].meta.epoch==initial_epoch && captures[1].meta.epoch==initial_epoch);
+  assert(captures[0].meta.completion_us==1000 && captures[1].meta.completion_us==1014);
+  assert(captures[0].meta.callback_sequence==1 && captures[1].meta.callback_sequence==2);
   assert(captures[0].durations[0]==100 && captures[0].durations[1]==-200);
   assert(sink.frames[0].size()==5 && sink.frames[0][0]==100);
   assert(sink.frames[0].back()==5000); // ESPHome synthetic idle-level tail
@@ -148,12 +155,15 @@ int main(){
   assert(rx.stats().full_frames==1 && sink.frames.size()==2);
   assert(captures.size()==3 && captures.back().symbols==512);
   assert(captures.back().stage==2 && captures.back().pulses==1024);
+  assert(captures.back().meta.epoch==initial_epoch+1 && captures.back().meta.callback_sequence==4);
+  assert(rx.stats().rx_epoch==initial_epoch+2);
   // Zero-duration EOF terminates capture even if later RMT words contain data.
   emit(3,600);
   assert(completed_buffer && completed_buffer!=current_buffer);
   completed_buffer[1].duration0=0;
   rx.poll_once();
   assert(sink.frames.size()==3);
+  assert(captures.back().meta.epoch==initial_epoch+2);
   assert(sink.frames.back().size()==3 && sink.frames.back()[0]==600);
   assert(sink.frames.back()[2]==5000);
   assert(rx.stats().last_forwarded_pulses==3);
@@ -199,12 +209,14 @@ int main(){
   assert(rx.stats().last_driver_stage==rflink::RmtRxFailureStage::rearm);
   const auto after_failure=rx.stats();
   assert(after_failure.rmt_rearm_failure_count==1);
+  assert(after_failure.rx_epoch==initial_epoch+3);
   assert(after_failure.rmt_callback_count==after_failure.rmt_rearm_success_count+1);
   assert(after_failure.rmt_rearm_total_us==final_stats.rmt_rearm_total_us);
   assert(rx.stop()==ESP_OK);
   // Repeated tiny startup-like captures must not strand either completed
   // slot. A host mock cannot prove that a physical RMT interrupt arrives.
   assert(rx.start(rflink::RadioId::rf43392)==ESP_OK);
+  assert(rx.stats().rx_epoch==initial_epoch+4);
   auto callbacks_before=rx.stats().rmt_callback_count;
   auto drops_before=rx.stats().queue_drops;
   for(unsigned i=0;i<256;++i){

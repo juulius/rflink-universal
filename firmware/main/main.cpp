@@ -215,6 +215,7 @@ struct Pending433Capture {
   uint32_t ms=0,decoder_sequence=0;
   rflink::LogCode code=rflink::LogCode::rmt_raw_capture;
   bool overlap=false;
+  rflink::RmtCaptureMeta evidence{};
 };
 static Pending433Capture pending433{};
 static int32_t* pending433_pulses=nullptr; // refreshed after each FIFO lease
@@ -313,13 +314,14 @@ static void log_868_fifo_fault(void* context,rflink::PacketRxFault cause,
 // Capture original durations before the in-place software filter.
 static void log_rmt_raw_capture(void* context,rflink::RadioId radio,
                                 const int32_t* pulses,size_t count,
-                                uint16_t rmt_symbols,uint8_t stage) {
+                                uint16_t rmt_symbols,uint8_t stage,const rflink::RmtCaptureMeta& evidence) {
   const auto index=static_cast<unsigned>(radio);
   if(!context || index>=2 || !pulses || !count || count>1024)return;
   pending433={};
   pending433.active=true;pending433.radio=static_cast<uint8_t>(index);
   pending433.stage=stage;pending433.count=static_cast<uint16_t>(count);
   pending433.symbols=rmt_symbols;pending433.ms=boot_uptime_ms();
+  pending433.evidence=evidence;
   if(pending433_pulses)
     std::memcpy(pending433_pulses,pulses,count*sizeof(int32_t));
 }
@@ -353,8 +355,10 @@ static void finalize_433_capture(){
   if(!seq || seq>UINT32_MAX || !detail_logs || !pending433_pulses)return;
   if(noise && !sample_noise)return;
   constexpr uint64_t kPreFilterKey=(uint64_t(1)<<63)|(uint64_t(1)<<62);
+  const rflink::RmtRawMeta raw_meta{c.evidence.completion_us,c.evidence.epoch,c.evidence.callback_sequence};
   (void)detail_logs->save_rf(noise,radio,kPreFilterKey|seq,c.ms,
-      radio==0?433420000u:433920000u,pending433_pulses,nullptr,c.count);
+      radio==0?433420000u:433920000u,pending433_pulses,nullptr,c.count,
+      false,0,0,0,nullptr,0,false,&raw_meta);
 }
 // This observer is deliberately protocol-independent and receives no bytes,
 // device identities or rolling keys. A driver result is never "on-air proof".
