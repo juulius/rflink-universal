@@ -23,13 +23,14 @@ template<class T> class Field {
   Text method_{},reason_="not_recorded";
  public:
   bool set(T value, State state, Text method, Text reason={}) {
-    if(!has_value(state) || method.empty())return false;
+    if(!has_value(state) || method.empty() || method.size()>128 || reason.size()>128)return false;
     if constexpr(std::is_floating_point_v<T>) {if(!std::isfinite(value))return false;}
-    if constexpr(std::is_same_v<T,Text>) {if(value.empty())return false;}
+    if constexpr(std::is_same_v<T,Text>) {if(value.empty() || value.size()>128)return false;}
     value_=value;state_=state;method_=method;reason_=reason;return true;
   }
   bool missing(State state, Text reason) {
-    if(has_value(state) || reason.empty())return false;
+    if(has_value(state) || reason.empty() || reason.size()>128 ||
+       static_cast<uint8_t>(state)>static_cast<uint8_t>(State::not_recorded))return false;
     value_=T{};state_=state;method_={};reason_=reason;return true;
   }
   const T* value() const {return has_value(state_)?&value_:nullptr;}
@@ -278,6 +279,8 @@ struct RxHealthRetention {
 
 // No decoder verdict or retention policy in the hardware acquisition object.
 // Those are attached downstream to the same capture identity.
+// Metadata is a staging view, not a per-record ring entry or ISR stack object.
+// Measure target sizeof/stack usage before wiring; compact storage separately.
 struct RxCapture {
   RxIdentity identity;
   RxRf rf;
