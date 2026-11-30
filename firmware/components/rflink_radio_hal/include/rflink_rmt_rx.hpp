@@ -17,8 +17,48 @@ namespace rflink {
 // 0=none, 1=queue, 2=channel, 3=GPIO pull, 4=callbacks,
 // 5=enable, 6=initial receive, 7=receive rearm.
 enum class RmtRxFailureStage : uint8_t { none, queue, channel, gpio_pull, callbacks, enable, arm, rearm };
+struct RmtRssiObservation {
+  uint16_t samples=0;
+  int16_t min_dbm_x2=0,max_dbm_x2=0;
+};
+// Bounded receiver-local history. All writes/queries are serialized by the
+// OOK operation lock; samples never cross an RX stop/start or enter an ISR.
+class RmtRssiHistory {
+ public:
+  void reset(){next_=0;count_=0;}
+  void add(uint64_t begin,uint64_t end,uint8_t raw){
+    if(end<begin)return;
+    const int16_t signed_raw=raw>=128?int16_t(raw)-256:int16_t(raw);
+    entries_[next_]={begin,end,int16_t(signed_raw-148)};
+    next_=(next_+1)%entries_.size();
+    if(count_<entries_.size())++count_;
+  }
+  RmtRssiObservation query(uint64_t begin,uint64_t end) const {
+    RmtRssiObservation out{};
+    if(begin>=end)return out;
+    for(size_t i=0;i<count_;++i){
+      const auto& s=entries_[i];
+      if(s.begin<begin || s.end>end)continue;
+      if(!out.samples){out.min_dbm_x2=s.dbm_x2;out.max_dbm_x2=s.dbm_x2;}
+      else{
+        if(s.dbm_x2<out.min_dbm_x2)out.min_dbm_x2=s.dbm_x2;
+        if(s.dbm_x2>out.max_dbm_x2)out.max_dbm_x2=s.dbm_x2;
+      }
+      ++out.samples;
+    }
+    return out;
+  }
+ private:
+  struct Sample {uint64_t begin=0,end=0;int16_t dbm_x2=0;};
+  std::array<Sample,32> entries_{};
+  size_t next_=0,count_=0;
+};
 struct PulseStats {
   bool listening=false;
+  uint32_t rssi_samples=0,rssi_missed=0;
+  bool rssi_valid=false;
+  int16_t rssi_dbm_x2=0;
+  uint64_t rssi_sample_us=0;
   uint32_t captures=0;
   uint32_t symbols=0;
   uint32_t queue_drops=0;
@@ -64,6 +104,9 @@ public:
   void set_capture_observer(CaptureObserver fn,void* context){
     capture_observer_=fn;capture_context_=context;
   }
+  // Worker-only, under the same OOK operation lock as poll_once.
+  void note_rssi_sample(uint64_t begin,uint64_t end,bool valid,uint8_t raw);
+  RmtRssiObservation capture_rssi() const {return capture_rssi_;}
   PulseStats stats() const;
   RadioId radio() const {return radio_;}
 private:
@@ -93,6 +136,8 @@ private:
   // Precomputed in start(); ISR rearm never builds configuration on its stack.
   rmt_receive_config_t receive_config_{};
   RadioId radio_=RadioId::rf43342;
+  RmtRssiHistory rssi_history_{};
+  RmtRssiObservation capture_rssi_{};
   RxFrameSink* sink_ = nullptr;
   CaptureObserver capture_observer_=nullptr;
   void* capture_context_=nullptr;
