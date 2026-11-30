@@ -81,9 +81,9 @@ static rflink::RadioManager* rx_manager=nullptr;
 static rflink::Cc1101SpiBus* rx_bus=nullptr;
 static rflink::LogStore* event_logs=nullptr;
 static rflink::DetailStore* detail_logs=nullptr;
-// Owned by the ordinary RX consumer only. Optional PSRAM staging; if absent,
-// preserve legacy RAW retention. Never allocate in the FIFO service task.
-static rflink::universal::RetainedCaptureStage* universal_stage=nullptr;
+// One ordinary RX consumer owns both original pulse scratch and FIFO staging.
+// No allocation in the acquisition task; the previous PSRAM budget is unchanged.
+static rflink::universal::RetainedCaptureWorkspace* universal_workspace=nullptr;
 static uint64_t universal_fallback[7]={}; // CaptureCheck 1..5, unavailable=6
 static uint64_t universal_storage_failures=0;
 static uint64_t universal_dispatches=0;
@@ -217,7 +217,7 @@ struct Pending433Capture {
   bool overlap=false;
 };
 static Pending433Capture pending433{};
-static int32_t* pending433_pulses=nullptr;
+static int32_t* pending433_pulses=nullptr; // refreshed after each FIFO lease
 static void log_rx_observer(void* ctx,rflink::RadioId radio,
                             rflink::EventKind kind,size_t count,
                             uint16_t command,bool overlap,uint32_t ms,uint32_t rx_sequence) {
@@ -690,13 +690,22 @@ void radio_rx_task(void*) {
         meta.offset=w.offset;meta.trigger_offset=w.trigger_offset;
         meta.epoch=w.epoch;meta.incomplete=w.incomplete;
         using namespace rflink::universal;
-        if(universal_stage){
-          LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
-          const auto result=dispatch_retained_fifo(*universal_stage,rflink::time_boot_id(),seq,
-              static_cast<uint64_t>(esp_timer_get_time()),w,sink);
+        if(universal_workspace && !pending433.active){
+          // No RMT work is pending: the FIFO lease temporarily owns the
+          // shared scratch. Restore pulse lifetime before either RMT poll.
+          CaptureCheck result;
+          bool saved=false;
+          {
+            RetainedCaptureWorkspace::FifoLease lease(*universal_workspace);
+            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
+            result=dispatch_retained_fifo(lease.stage(),rflink::time_boot_id(),seq,
+                static_cast<uint64_t>(esp_timer_get_time()),w,sink);
+            saved=sink.saved;
+          }
+          pending433_pulses=universal_workspace->pulses();
           if(result==CaptureCheck::ok){
             ++universal_dispatches;
-            if(!sink.saved)++universal_storage_failures;
+            if(!saved)++universal_storage_failures;
             return;
           }
           ++universal_fallback[static_cast<unsigned>(result)];
@@ -820,30 +829,18 @@ extern "C" void app_main(void) {
         static_cast<unsigned long>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
     }
   }
-  if(detail_logs)
-    pending433_pulses=static_cast<int32_t*>(heap_caps_calloc(
-      1024,sizeof(int32_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+  if(detail_logs){
+    void* memory=heap_caps_calloc(1,sizeof(rflink::universal::RetainedCaptureWorkspace),
+                                  MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(memory){
+      universal_workspace=new(memory) rflink::universal::RetainedCaptureWorkspace();
+      pending433_pulses=universal_workspace->pulses();
+    }
+  }
   if(!detail_logs || !pending433_pulses)
     ESP_LOGW("rflink.logs","433 original detail staging unavailable; compact logging continues");
-#if RFLINK_ENABLE_STREAM_868
-  // Include staging in the same detail budget and leave the existing free
-  // PSRAM floor intact. Failure does not affect receiver or legacy storage.
-  if(detail_logs){
-    const auto stats=detail_logs->stats();
-    size_t reserved=stats.object_bytes+(pending433_pulses?1024*sizeof(int32_t):0);
-    for(const auto bytes:stats.capacity)reserved+=bytes;
-    constexpr size_t bytes=sizeof(rflink::universal::RetainedCaptureStage);
-    if(reserved<=rflink::DetailStore::kMaxBudgetBytes &&
-       bytes<=rflink::DetailStore::kMaxBudgetBytes-reserved &&
-       heap_caps_get_free_size(MALLOC_CAP_SPIRAM)>=4*1024*1024+bytes){
-      void* mem=heap_caps_calloc(1,bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-      if(mem)universal_stage=new(mem) rflink::universal::RetainedCaptureStage();
-    }
-    if(universal_stage)ESP_LOGI("rflink.logs","Universal RX staging allocated=%lu B",
-      static_cast<unsigned long>(bytes));
-    else ESP_LOGW("rflink.logs","Universal RX staging unavailable; legacy retention continues");
-  }
-#endif
+  if(universal_workspace)ESP_LOGI("rflink.logs","Shared RX staging allocated=%lu B",
+      static_cast<unsigned long>(sizeof(rflink::universal::RetainedCaptureWorkspace)));
   rflink_set_detail_store_provider(detail_logs);
   // Bring up essential diagnostics before any CC1101 SPI/GDO/RMT work. The
   // HTTP server runs in separate FreeRTOS tasks, so a long/hung RF init may
