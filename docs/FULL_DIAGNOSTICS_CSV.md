@@ -1,5 +1,7 @@
 # Complete unfiltered RFLink diagnostics export
 
+**Forward contract:** [Universal RX evidence and diagnostics](UNIVERSAL_RX_CONTRACT.md) defines the next versioned capture and health envelopes for all radios. Retain the existing CSV columns and legacy readers. Descriptions below include historical increments; active capabilities must be verified from the build/export, not assumed.
+
 The existing Logs page keeps its single export button, now named Export full CSV. No independent log store, RF capture task, new page or secondary export endpoint was added.
 
 ## Why
