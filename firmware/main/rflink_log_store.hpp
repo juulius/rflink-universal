@@ -37,7 +37,8 @@ enum class LogCode : uint16_t {
   rx868_sync_raw_candidate=55, // Fixed RAW preamble window, NOT a validated message
   rx868_carrier_period=56, // Sampled RF activity only; shared Noise metadata, not a decoded frame
   rx868_carrier_raw=57, // Carrier-triggered clocked evidence, unverified
-  rx868_fifo_stream_raw=58 // Carrier-associated continuous FIFO evidence, unverified
+  rx868_fifo_stream_raw=58, // Carrier-associated continuous FIFO evidence, unverified
+  rx_universal_capture_fallback=59 // Migration diagnostics: count=interval, value=reason
   // 868 fault records: system stream, radio=2; count=RXBYTES available,
   // value=ESP-IDF outcome (0 when successful rearm). Detailed MARCSTATE in
   // the existing PSRAM system detail arena; no RF payload is logged.
