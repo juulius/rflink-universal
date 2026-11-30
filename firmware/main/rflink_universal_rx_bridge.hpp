@@ -85,7 +85,7 @@ inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
   // Avoid reading beyond the collector's owned byte array if it is corrupt.
   const auto raw=w.size<=w.bytes.size()
     ?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{};
-  if(!stage.begin(boot,event_sequence,2,868300000u,w.epoch,observed_us,raw))
+  if(!stage.begin(boot,event_sequence,2,868299900u,w.epoch,observed_us,raw))
     return CaptureCheck::missing_identity;
   auto& c=stage.staging();
   c.rf.transport.set("streaming_fifo",State::reported,"receiver_adapter");
@@ -101,6 +101,39 @@ inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
   // inferred from a FIFO window. Preserve precisely what the collector knows.
   return dispatch_capture(c,sink);
 }
-static_assert(sizeof(RetainedCaptureStage)<=4224,"retained capture staging exceeds bounded budget");
+// The existing 4 KiB pre-filter RMT scratch and FIFO staging are mutually
+// exclusive on the same consumer task. No extra PSRAM or stack buffer.
+// Only use the FIFO lease between completed RMT poll/finalize calls.
+struct PulseScratch { int32_t data[1024]; };
+class RetainedCaptureWorkspace {
+  union Storage {
+    PulseScratch pulses;
+    RetainedCaptureStage fifo;
+    Storage():pulses{}{}
+    ~Storage(){}
+  } storage_;
+ public:
+  RetainedCaptureWorkspace()=default;
+  RetainedCaptureWorkspace(const RetainedCaptureWorkspace&)=delete;
+  RetainedCaptureWorkspace& operator=(const RetainedCaptureWorkspace&)=delete;
+  int32_t* pulses(){return storage_.pulses.data;}
+  class FifoLease {
+    RetainedCaptureWorkspace& owner_;
+   public:
+    explicit FifoLease(RetainedCaptureWorkspace& owner):owner_(owner){
+      owner_.storage_.pulses.~PulseScratch();
+      new(&owner_.storage_.fifo) RetainedCaptureStage();
+    }
+    FifoLease(const FifoLease&)=delete;
+    FifoLease& operator=(const FifoLease&)=delete;
+    ~FifoLease(){
+      owner_.storage_.fifo.~RetainedCaptureStage();
+      new(&owner_.storage_.pulses) PulseScratch;
+    }
+    RetainedCaptureStage& stage(){return owner_.storage_.fifo;}
+  };
+};
+static_assert(sizeof(RetainedCaptureWorkspace)<=1024*sizeof(int32_t),
+              "shared staging must fit the existing 4 KiB detail scratch");
 } // namespace universal
 } // namespace rflink
