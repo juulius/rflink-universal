@@ -302,3 +302,6 @@ New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export
 
 
 **Offline FIFO evidence (Builder 0.6.68):** Import a full diagnostics CSV from one RFLink in RF Replay. Compare retained streaming FIFO window overlaps and inspect FF/zero-byte counts. Conflicting overlapping bytes warrant investigation; identical bytes support export consistency, not on-air correctness. No additional device connection or decoder is needed for these observations. Windows may omit data between carrier triggers by design.
+
+
+**Shifted FIFO patterns (Builder 0.6.69):** RF Replay compares informative bit patterns even when the bytes start at different bit positions or their polarity differs. It excludes known overlapping source ranges, shows search limits and reports candidates only. A matching pattern is not a decoded device, and a missing match is not proof of no reception.

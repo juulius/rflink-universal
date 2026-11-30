@@ -20,7 +20,7 @@ This section records the earlier development order approved on 2026-11-30; the u
 
 ### Current checkpoint — 2026-11-30 (after merges)
 
-PRs #260 and #262 are merged. All four inspected #260 workflows passed on head `20dc7595e9d11175a913127021e41fd4165a5d39`. Main now uses the fixed-slot 433 RMT A/B baseline; no new board measurements yet. Next physical action: compare ten spaced known 433 transmissions per available band with unchanged board/profile/SPI, export CSV, then expand to the full acceptance test. While awaiting board evidence, an independent Builder-only FIFO replay integrity increment adds adjacent offset comparison and bit statistics; shifted-pattern search and FIFO service optimization remain open. No active receiver changes in this increment.
+PRs #260 and #262 are merged. All four inspected #260 workflows passed on head `20dc7595e9d11175a913127021e41fd4165a5d39`. Main now uses the fixed-slot 433 RMT A/B baseline; no new board measurements yet. Next physical action: compare ten spaced known 433 transmissions per available band with unchanged board/profile/SPI, export CSV, then expand to the full acceptance test. While awaiting board evidence, an independent Builder-only FIFO replay integrity increment adds adjacent offset comparison and bit statistics; a subsequent Builder 0.6.69 increment adds bounded shifted-pattern search at arbitrary bit offsets and both polarities, with shared source offsets excluded. CI and physical acceptance remain separate. FIFO service optimization remains open. No active receiver changes in this increment.
 
 ### Baseline and evidence (pre-merge snapshot)
 
