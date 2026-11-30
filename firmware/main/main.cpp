@@ -481,27 +481,27 @@ static void log_capture_outcomes(){
 static void log_universal_capture_outcomes(){
   static uint64_t previous[3][8]={};
   for(uint8_t radio=0;radio<3;++radio){
-  const auto& stats=universal_counts[radio];
-  const uint64_t total[8]={0,stats.fallback[1],stats.fallback[2],
-    stats.fallback[3],stats.fallback[4],stats.fallback[5],
-    stats.fallback[6],stats.storage_failures};
-  for(unsigned reason=1;reason<8;++reason){
-    const auto delta=total[reason]-previous[radio][reason];
-    if(!delta || !event_logs)continue;
-    const auto seq=event_logs->push(rflink::LogStream::system,
-      rflink::LogCode::rx_universal_capture_fallback,boot_uptime_ms(),radio,
-      rflink::LogSeverity::warning,static_cast<uint16_t>(delta>UINT16_MAX?UINT16_MAX:delta),
-      static_cast<int32_t>(reason));
-    if(seq && detail_logs){
-      char detail[192];
-      const int len=snprintf(detail,sizeof(detail),
-        "Universal RX migration: reason=%u; interval=%llu; boot_total=%llu; validated_dispatches=%llu",
-        reason,static_cast<unsigned long long>(delta),static_cast<unsigned long long>(total[reason]),
-        static_cast<unsigned long long>(stats.dispatches));
-      if(len>0 && size_t(len)<sizeof(detail))detail_logs->save_text(4,seq,detail,size_t(len));
+    const auto& stats=universal_counts[radio];
+    const uint64_t total[8]={0,stats.fallback[1],stats.fallback[2],
+      stats.fallback[3],stats.fallback[4],stats.fallback[5],
+      stats.fallback[6],stats.storage_failures};
+    for(unsigned reason=1;reason<8;++reason){
+      const auto delta=total[reason]-previous[radio][reason];
+      if(!delta || !event_logs)continue;
+      const auto seq=event_logs->push(rflink::LogStream::system,
+        rflink::LogCode::rx_universal_capture_fallback,boot_uptime_ms(),radio,
+        rflink::LogSeverity::warning,static_cast<uint16_t>(delta>UINT16_MAX?UINT16_MAX:delta),
+        static_cast<int32_t>(reason));
+      if(seq && detail_logs){
+        char detail[192];
+        const int len=snprintf(detail,sizeof(detail),
+          "Universal RX migration: reason=%u; interval=%llu; boot_total=%llu; validated_dispatches=%llu",
+          reason,static_cast<unsigned long long>(delta),static_cast<unsigned long long>(total[reason]),
+          static_cast<unsigned long long>(stats.dispatches));
+        if(len>0 && size_t(len)<sizeof(detail))detail_logs->save_text(4,seq,detail,size_t(len));
+      }
+      previous[radio][reason]=total[reason];
     }
-    previous[radio][reason]=total[reason];
-  }
   }
 }
 
@@ -721,8 +721,8 @@ void radio_rx_task(void*) {
         meta.epoch=w.epoch;meta.incomplete=w.incomplete;
         using namespace rflink::universal;
         if((universal_metadata || universal_workspace) && !pending433.active){
-          // No RMT work is pending: the FIFO lease temporarily owns the
-          // shared scratch. Restore pulse lifetime before either RMT poll.
+          // Prefer the shared metadata stage; the old FIFO lease is only
+          // a fallback. Neither can overwrite a pending pulse capture.
           CaptureCheck result;
           bool saved=false;
           if(universal_metadata){
@@ -859,21 +859,26 @@ extern "C" void app_main(void) {
       void* metadata=heap_caps_calloc(1,kMetadataBytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
       if(metadata)universal_metadata=new(metadata) rflink::universal::RetainedCaptureStage();
     }
-    const size_t metadata_bytes=universal_metadata?kMetadataBytes:0;
-    (void)metadata_bytes;
-    const size_t reserve=universal_metadata?kReserveFull:0;
-    const size_t free_now=heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-    const bool full_allowed=free_now>=kFreeFloor+kFullArenas-reserve+kStageBytes;
-    const bool half_allowed=free_now>=kFreeFloor+kFullArenas/2+kStageBytes;
-    if((!full_allowed || !detail_logs->configure(100,reserve)) &&
-       (!half_allowed || !detail_logs->configure(50))){
-      if(universal_metadata){
-        universal_metadata->~RetainedCaptureStage();
-        heap_caps_free(universal_metadata);universal_metadata=nullptr;
-      }
+    const auto configure_details=[&](size_t reserve){
+      const size_t free_now=heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+      return (free_now>=kFreeFloor+kFullArenas-reserve+kStageBytes &&
+              detail_logs->configure(100,reserve)) ||
+             (free_now>=kFreeFloor+kFullArenas/2+kStageBytes &&
+              detail_logs->configure(50));
+    };
+    bool configured=configure_details(universal_metadata?kReserveFull:0);
+    if(!configured && universal_metadata){
+      universal_metadata->~RetainedCaptureStage();
+      heap_caps_free(universal_metadata);universal_metadata=nullptr;
+      configured=configure_details(0); // Migration must not disable legacy storage.
+    }
+    if(!configured){
       detail_logs->~DetailStore();heap_caps_free(detail_memory);
       detail_logs=nullptr;
     }else{
+      const size_t metadata_bytes=universal_metadata?kMetadataBytes:0;
+      const size_t reserve=universal_metadata?kReserveFull:0;
+      (void)reserve;
       const auto stats=detail_logs->stats();
       size_t bytes=0;
       for(const auto count:stats.capacity)bytes+=count;
@@ -882,7 +887,7 @@ extern "C" void app_main(void) {
         static_cast<unsigned long>(stats.capacity[0]==512*1024?reserve:0));
       ESP_LOGI("rflink.logs",
         "Detailed PSRAM allocated=%lu B; free=%lu B; largest_block=%lu B",
-        static_cast<unsigned long>(bytes+stats.object_bytes),
+        static_cast<unsigned long>(bytes+stats.object_bytes+metadata_bytes),
         static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
         static_cast<unsigned long>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
     }
