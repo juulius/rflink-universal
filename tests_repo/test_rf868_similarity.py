@@ -57,6 +57,42 @@ class SimilarityTests(unittest.TestCase):
                 capture(2,bits(256,2),2000)])
         self.assertEqual(result['summary']['skipped_window_limit'],1)
 
+    def test_fifo_shift_and_inverted_polarity(self):
+        def fifo(seq, value, offset, time, epoch=1, boot=1):
+            return _parse_capture(dict(radio=2, format='fifo_stream_hex',
+                frequency_hz=868300000, boot_id=boot, sequence=seq,
+                uptime_ms=time, stream_epoch=epoch, stream_offset=offset,
+                trigger_offset=offset, incomplete=False,
+                hex=bytes(int(value[i:i+8],2) for i in range(0,len(value),8)).hex()))
+        shared = bits(144, 33)
+        a = fifo(1, bits(81,1)+shared+bits(31,2), 100, 1000)
+        b = fifo(2, bits(42,3)+shared+bits(70,4), 500, 1400)
+        c = fifo(3, bits(42,3)+shared+bits(70,4), 110, 1100)
+        d = fifo(4, (bits(42,3)+shared+bits(70,4)).translate(sim.INVERT), 900, 2000)
+        report = make_report([a,b,c,d],{},[],structural_only=True)
+        result = report['fifo_stream_similarity']
+        self.assertEqual(report['rf868_similarity']['summary']['compared_windows'], 0)
+        self.assertEqual(result['summary']['pairs_skipped_shared_offsets'], 1)
+        self.assertEqual(result['summary']['pairs_checked'], 5)
+        matches = {(m['capture_a'],m['capture_b']):m for m in result['matches']}
+        ab = matches[a['capture_id'],b['capture_id']]
+        self.assertGreaterEqual(ab['matched_bits'], 144)
+        self.assertEqual(ab['offset_b']-ab['offset_a'], -39)
+        self.assertEqual(ab['polarity'], 'same')
+        ad = matches[a['capture_id'],d['capture_id']]
+        self.assertEqual(ad['polarity'], 'inverted')
+        self.assertGreaterEqual(ad['matched_bits'], 144)
+        self.assertFalse(ad['protocol_verified'])
+        self.assertNotIn((a['capture_id'],c['capture_id']), matches)
+        self.assertNotIn(shared,json.dumps(result))
+        other_epoch = fifo(5, bits(42,3)+shared+bits(70,4), 110, 2200, epoch=2)
+        self.assertEqual(sim.compare_windows([a,other_epoch],fifo=True)['summary']['pairs_checked'],1)
+        unknown_boot = fifo(6, bits(42,3)+shared+bits(70,4), 110, 2400, boot=None)
+        result = sim.compare_windows([a,unknown_boot],fifo=True)
+        self.assertEqual(result['matches'][0]['time_relation'],'unknown')
+        with patch.object(sim,'MAX_WINDOWS',1):
+            self.assertEqual(sim.compare_windows([a,b],fifo=True)['summary']['skipped_window_limit'],1)
+
     def test_mirror(self):
         self.assertEqual((ROOT/'tools/rf868_similarity.py').read_bytes(),
             (ROOT/'rflink_builder/replay_tools/rf868_similarity.py').read_bytes())
