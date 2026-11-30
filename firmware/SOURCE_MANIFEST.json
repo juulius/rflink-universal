@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "41f9fb707908",
+  "source_fingerprint": "8622908d2e19",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -406,8 +406,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 60922,
-      "sha256": "272c6ede2c3344300c949a4f0b1ed9fe8ece27153e300cd8bfbed63459a21918"
+      "bytes": 62186,
+      "sha256": "be4b7720d6c7deab5ed6b9e33570f6d712fef43d273e8746e6ef300a9ba86b00"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -555,14 +555,24 @@
       "sha256": "018443f246763c27d39ce73678fdb99cf9b5ae6049d1db044030fbcbbfdbe920"
     },
     {
+      "path": "main/rflink_universal_rx_budget.hpp",
+      "bytes": 391,
+      "sha256": "6077a01e9eed45119ac1f24c3284487b7d8d2d55010ae344ed7fc851e26deced"
+    },
+    {
+      "path": "main/rflink_universal_rx_telemetry.hpp",
+      "bytes": 3528,
+      "sha256": "ff2f63e533dcd447297eb0fcd8f260185222bab66b9d875b4fa9d01dbca7aa26"
+    },
+    {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 140644,
-      "sha256": "cef70021e3017c23f0567cce6e907b0375a1723298d41312672f12678ca821e8"
+      "bytes": 141075,
+      "sha256": "03f19fbd2b2276febfa1665c940e8328bd5e3ff7494bed1afdef6e7544d3128a"
     },
     {
       "path": "main/rflink_web_ota.hpp",
-      "bytes": 1870,
-      "sha256": "2e42f75b1d24de2ae164347465e07f6050b4234e3c720277afff9b514d4a4a22"
+      "bytes": 2028,
+      "sha256": "ed6e1e0507c478a61946edef0d4ede4003e9d5cfc03394cb4a0eeae41313d2e9"
     },
     {
       "path": "main/webui/app.css",
