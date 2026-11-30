@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "7a1527d79e49",
+  "source_fingerprint": "c79c021f0c83",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -226,8 +226,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rmt_rx.hpp",
-      "bytes": 5905,
-      "sha256": "fe4a6d3033c7f0ff82cdc05a7ff852b32112ac8bd0afcb14f616beb7bb39a87e"
+      "bytes": 5589,
+      "sha256": "173198c9860f7085c8fd2a96253e3622208b9cf41c179b59338c5066d1390dee"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rmt_tx.hpp",
@@ -331,8 +331,8 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_rmt_rx.cpp",
-      "bytes": 13271,
-      "sha256": "cf32fcdbb7438378894152eacf55f952b3894cf9d913ba6d3ec8569f2af5a05b"
+      "bytes": 14294,
+      "sha256": "414e190edd50893c3fd4b6fb60608ab2eb8a1feab0efb51f1eb6f4fe434e6e88"
     },
     {
       "path": "components/rflink_radio_hal/rflink_rmt_tx.cpp",
@@ -531,8 +531,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 139650,
-      "sha256": "1f1423eda4f04a99c40622aff5c3de7ec5a5d1cebb16ca8e4979423dc89d718b"
+      "bytes": 139407,
+      "sha256": "add45eb86ef4bf2da0ed3319cd3d6b4baa76d2acf5f3f4be46c8059b6a8f3929"
     },
     {
       "path": "main/rflink_web_ota.hpp",
@@ -796,8 +796,8 @@
     },
     {
       "path": "tests/test_433_rmt_slot_runtime.cpp",
-      "bytes": 8662,
-      "sha256": "2fb364e9b4c271c22a472c442580d08ab992410395faffd85f9875c37fed29d5"
+      "bytes": 9420,
+      "sha256": "5f32b72c70092f760b44bbfce461b64e08b0368e22b63509b2bb50fe20f26dcb"
     },
     {
       "path": "tests/test_board_ota.cpp",
@@ -951,8 +951,8 @@
     },
     {
       "path": "tests/test_stage10_contract.py",
-      "bytes": 1411,
-      "sha256": "65aca14123d12d8128e41311019a4d15d97e5bcbd85a089680933f69b8459764"
+      "bytes": 1427,
+      "sha256": "8ed6b69fc4510f3f0a301c56d9025e4f70a6077880b20850fa21e7440891fa84"
     },
     {
       "path": "tests/test_stage11_contract.py",
@@ -1021,8 +1021,8 @@
     },
     {
       "path": "tests/test_stage8_contract.py",
-      "bytes": 1146,
-      "sha256": "b39acd2e105e78b2c42577046004b57eaac7c8816ca73ccda01dbc3960fc4286"
+      "bytes": 1151,
+      "sha256": "693ca0d12ebb2b4df4a903a0a46f1a55ee7d67e1c7407dc581cab2e6263a2666"
     },
     {
       "path": "tests/test_stage9_contract.py",

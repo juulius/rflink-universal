@@ -1,4 +1,30 @@
-# RX buffering and streaming FIFO experiments
+# Current 433 MHz A/B regression isolation
+
+Experimental bench logs showed one RMT completion on each 433 MHz
+radio after boot, with successful rearm return codes but no subsequent
+completion. Earlier fixed-slot firmware had captured activity on both
+radios. These observations do not prove which change caused the issue.
+
+Restore the pre-#250 three-slot RMT receive implementation from
+`0ae8957995b9410caadcc3aaf274e5658123aebb` as the only active 433
+receive backend. Keep the same 512 symbols per receive target, 96 hardware
+symbols, filtering, profiles, RAW observer, rearm timing counters and
+decoder interface. The host receive storage is now 6144 bytes per radio,
+not the 16 KiB variable arena. The status/CSV marks
+`fixed_slots_ab_baseline`; old dynamic-only occupancy fields are absent,
+not fabricated zeroes. Keep the dynamic arena source in Git history;
+the unused header remains during regression isolation, not a second
+active receiver. Do not change the 868 streaming worker or RF settings
+in this experiment. The normal CSV/RAW export is unchanged.
+
+Validation: keep the same board, SPI speed and 868 transport, operate a
+known 433 transmitter repeatedly, compare callback/forwarded/dropped
+counts and inspect actual RAW captures. If callbacks remain stalled,
+measure GDO2 edges independently (PCNT or logic analyzer) before
+changing the RMT scheduling or RF profile. A successful host callback
+fixture is not evidence of physical edge capture.
+
+## RX buffering and streaming FIFO experiments
 
 The first increment changes only the 433 MHz RMT buffering. It does not
 change CC1101 registers, RMT resolution, 96-symbol hardware memory,

@@ -12,12 +12,12 @@ class RawLogIntegration(unittest.TestCase):
         self.assertIn("using CaptureObserver=",hdr)
         self.assertIn("set_capture_observer(",hdr)
         self.assertIn("capture_observer_(capture_context_",src)
-        self.assertLess(src.index("ring_.release_front()"),src.index("capture_observer_(capture_context_"))
+        self.assertLess(src.index("xQueueSend(free_slots_,&event.slot,0)"),src.index("capture_observer_(capture_context_"))
         self.assertLess(src.index("capture_observer_(capture_context_"),src.index("filter_short_pulses_inplace("))
         isr=src.split("bool IRAM_ATTR RmtPulseRx::on_rx_done(",1)[1].split("esp_err_t IRAM_ATTR RmtPulseRx::arm(",1)[0]
         self.assertNotIn("capture_observer_",isr)
         self.assertIn("cfg.mem_block_symbols=96",src)
-        self.assertIn("kRingSymbols=4096",hdr)
+        self.assertIn("kCaptureSlots=3",hdr)
     def test_only_existing_logging_endpoints_and_buffers(self):
         main=read("firmware/main/main.cpp")
         logs=read("firmware/main/rflink_log_store.hpp")
