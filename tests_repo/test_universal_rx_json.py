@@ -39,7 +39,8 @@ int main() {
     assert(c.rf.frequency_hz.set(radio==0?433420000:radio==1?433920000:868300000,State::reported,"fixture"));
     assert(c.quality.rssi_last_dbm.set(-74.5+radio,State::measured,"sample", "nominal_offset"));
     assert(c.quality.noise_floor_dbm.missing(State::not_measured,"no_idle_baseline"));
-    assert(c.quality.rssi_sample_count.set(0,State::reported,"fixture"));
+    assert(c.quality.rssi_sample_count.set(1,State::reported,"fixture"));
+    assert(c.quality.rssi_missed_samples.set(0,State::reported,"fixture"));
     assert(c.integrity.truncation.set(false,State::reported,"fixture"));
     assert(c.identity.profile_id.set("UTF-8 \xc3\xa9",State::reported,"fixture"));
     assert(c.time.observed_at_us.set(UINT64_MAX,State::reported,"fixture"));
@@ -122,7 +123,8 @@ class UniversalJsonTests(unittest.TestCase):
             self.assertEqual(c["identity"]["profile_id"]["value"],"UTF-8 é")
             self.assertEqual(c["time"]["observed_at_us"]["value"],2**64-1)
             self.assertEqual(c["quality"]["rssi_last_dbm"]["value"],-74.5+min(radio,2))
-            self.assertEqual(c["quality"]["rssi_sample_count"]["value"],0)
+            self.assertEqual(c["quality"]["rssi_sample_count"]["value"],1)
+            self.assertEqual(c["quality"]["rssi_missed_samples"]["value"],0)
             self.assertEqual(c["quality"]["noise_floor_dbm"]["reason"],"no_idle_baseline")
             self.assertIsNone(c["quality"]["snr_estimate_db"]["value"])
             self.assertIs(c["integrity"]["truncation"]["value"],False)
