@@ -18,6 +18,9 @@
 #endif
 #include "rflink_radio_manager.hpp"
 #include "rflink_rx_watchdog.hpp"
+// Compile the universal contract and staging ceilings on the target ABI;
+// no live acquisition or export call is connected in phase B2.
+#include "rflink_universal_rx_json.hpp"
 #include "rflink_rmt_rx.hpp"
 #include "rflink_ook_rx.hpp"
 #include "rflink_native_decoder.hpp"
