@@ -355,9 +355,10 @@ static void finalize_433_capture(){
   if(!seq || seq>UINT32_MAX || !detail_logs || !pending433_pulses)return;
   if(noise && !sample_noise)return;
   constexpr uint64_t kPreFilterKey=(uint64_t(1)<<63)|(uint64_t(1)<<62);
+  const rflink::RmtRawMeta raw_meta{c.evidence.completion_us,c.evidence.epoch,c.evidence.callback_sequence};
   (void)detail_logs->save_rf(noise,radio,kPreFilterKey|seq,c.ms,
       radio==0?433420000u:433920000u,pending433_pulses,nullptr,c.count,
-      false,0,0,0,nullptr,0,false,&c.evidence);
+      false,0,0,0,nullptr,0,false,&raw_meta);
 }
 // This observer is deliberately protocol-independent and receives no bytes,
 // device identities or rolling keys. A driver result is never "on-air proof".
