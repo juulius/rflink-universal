@@ -299,3 +299,6 @@ New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export
 
 
 **433 MHz regression test:** the current test increment restores the earlier fixed-slot RMT receive backend. Keep your existing SPI speed and hardware profile. Build and install the next validated Experimental image, operate a known 433 MHz transmitter several times, and export the ordinary full diagnostic CSV. The 868 MHz streaming path and RAW logging remain unchanged. This is a controlled A/B test, not a proven hardware fix.
+
+
+**433 MHz signal strength (source pending CI and board validation):** Diagnostics shows the last sampled RSSI and successful/missed reads for both OOK receivers. Expand a retained RAW capture in Logs to see approximate minimum and maximum RSSI and sample count for its estimated receive interval, or export the full CSV. Missing samples mean unavailable, not zero signal. Use identical hardware and distance-controlled repeated tests; RSSI alone does not identify a device or measure reception rate.
