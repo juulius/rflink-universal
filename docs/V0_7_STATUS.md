@@ -18,6 +18,10 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 # RFLink Universal v0.7 Radioactive — implementation status
 
+## Universal RX output decision — normative target, implementation pending
+
+The project owner requires identical log/quality/health output for all three radios, with receive mechanism confined to acquisition adapters. See [the universal RX evidence contract](UNIVERSAL_RX_CONTRACT.md) and current roadmap. Main still contains separate pulse/packet callbacks and streaming FIFO RAW finalization; the new common model is not implemented. #265 is an OOK sampling prototype awaiting common-interface revision, not an accepted public schema. No receiver changes in this decision.
+
 ## RX architecture decision — one maintained path per radio
 
 Target: OOK/RMT capture on both 433 MHz radios (fixed-slot A/B baseline active; dynamic arena retained in Git) and continuous FIFO streaming on 868 MHz. The streaming transport foundation is implemented in source, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
