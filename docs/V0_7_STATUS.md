@@ -1,8 +1,12 @@
-## Streaming FIFO shifted pattern evidence — source, CI pending (Builder 0.6.69)
+## Universal RX capture contract — phase A1, source implemented; CI pending
+
+The first isolated contract increment adds `schemas/rx_capture_v2.json` and `tools/rf_rx_model.py`. Nine common groups use typed nullable values, unit, state, method and reason on every radio. Synthetic tests cover both OOK radios, streaming FIFO, old packet/carrier evidence, stable event identity and missing details. Legacy normalization is explicitly source-scoped; no source frequency/quality/timing defaults, no fabricated physical identity or loss counts. The existing legacy parser is used only for validation of old payloads; its frequency defaults are not exported by the adapter. This is a private offline foundation, not yet connected to the active Analyzer report, Builder or firmware. RxHealth schema and native bounded types/parity follow in A2. No live receiver, SPI, modem, logging, export or firmware changes in A1. #264/#267 merged with inspected green CI; #265 remains draft for common-model rework.
+
+## Streaming FIFO shifted pattern evidence — merged, CI passed (Builder 0.6.69)
 
 Offline FIFO-only comparison uses the existing informative 48-bit seed search with normal and inverted polarity. It examines up to 128 distinct windows (up to 4096 bits each, 32 seed extensions per pair, 40 reported pairs), explicitly counts excluded/untested windows and skips all known same-boot/epoch pairs with overlapping source byte ranges. Single-device exports only; missing provenance and nearby times are not independent-transmission proof. Historical synchronous results remain separate; no stitching, decoder validation, live RF settings or firmware changes. Full and compact replay reports expose the bounded observations. Synthetic tests added; CI pending.
 
-## Offline FIFO integrity observations — source, CI pending (Builder 0.6.68)
+## Offline FIFO integrity observations — merged, CI passed (Builder 0.6.68)
 
 The offline Analyzer reports per-window bit counts, ones, transitions, longest constant run and FF/zero bytes for `fifo_stream_hex`. Adjacent windows sorted by offset within the same radio/frequency/known boot/epoch are compared only over overlapping bytes; exact and conflicting overlaps are reported separately. Duplicates are excluded from aggregate counts. Missing boot identity excludes offset comparison. Only single-device exports are suitable; adjacent comparisons are not exhaustive. Gaps between retained windows do not prove RX loss. No stitching, new protocol verdict, firmware or radio changes. Full and compact reports and the existing replay UI expose the summary. Synthetic tests added; CI and board evidence pending.
 

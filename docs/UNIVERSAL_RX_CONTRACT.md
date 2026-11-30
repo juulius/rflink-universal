@@ -10,7 +10,9 @@ RadioManager retains exclusive radio lifecycle, SPI and pin ownership. Active ad
 
 Suggested flow: RadioManager -> acquisition adapter -> immutable RxCapture -> common observations/framing -> decoder verdicts -> common log routing -> Logviewer / full CSV / capture JSON / offline Analyzer. Decoder work and logging never block the acquisition ISR or FIFO service. Existing decoder callbacks may be compatibility adapters during migration, not additional permanent receivers.
 
-## 2. Capture envelope (proposed rflink-rx-capture-v2)
+## 2. Capture envelope (rflink-rx-capture-v2, offline foundation)
+
+Phase A1 machine-readable definition: [capture schema](../schemas/rx_capture_v2.json). Every field uses the same five-member value envelope (`value`, `unit`, `state`, `method`, `reason`), with fixed units or null for dimensionless/typed fields. In addition to measurement states, `reported` preserves source values without upgrading them to measurements, `derived` identifies deterministic transformations and `not_recorded` marks absent legacy evidence. The offline adapter is `tools/rf_rx_model.py`; not yet a live format. Legacy event-derived IDs are scoped to one device and do not establish physical transmission identity. Native bounded types and RxHealth schema are the next increment. This first host schema describes shape and primitive types; nested derived-observation structures and native serialization parity require subsequent specifications/tests.
 
 Required named sections for every radio, even when values are null. Exact machine-readable schema and synthetic fixtures are the first implementation PR; do not silently change existing v1 records or CSV column meanings. Field units are part of the contract. Integer half-dBm is allowed internally; public values below use dBm. Every uncertain measurement carries state, method and reason.
 
