@@ -549,6 +549,7 @@ static std::string status_snapshot_json(){
       snapshot+=prefix+"_last_raw_pulses\":"+std::to_string(stats.last_raw_pulses);
       snapshot+=prefix+"_last_filtered_pulses\":"+std::to_string(stats.last_filtered_pulses);
       snapshot+=prefix+"_rmt_callback_count\":"+std::to_string(stats.rmt_callback_count);
+      snapshot+=prefix+"_rx_epoch\":"+std::to_string(stats.rx_epoch);
       // A/B baseline restores the previous three fixed receive slots.
       // Do not report retired dynamic-arena counters as zero measurements.
       snapshot+=prefix+"_rmt_buffer_mode\":\"fixed_slots_ab_baseline\"";
@@ -778,7 +779,7 @@ static std::string signal_observation_json(const rflink::DetailSnapshot& detail,
   return {}; // FIFO bytes and text are not clocked-waveform observations.
 }
 
-// Preserve old payload-only details and reject a trailer on non-sync reads.
+// Preserve old payload-only details and allow typed provenance trailers.
 static bool valid_rf_detail_size(const rflink::DetailSnapshot& detail,
                                 const rflink::RfDetailMeta& meta,bool clocked){
   const bool pulses=detail.format==rflink::DetailFormat::pulses;
@@ -786,6 +787,8 @@ static bool valid_rf_detail_size(const rflink::DetailSnapshot& detail,
   if(detail.format==rflink::DetailFormat::fifo_stream)
     return clocked && meta.count>0 && meta.count<=384 &&
       detail.size==expected+sizeof(rflink::FifoRawMeta);
+  if(pulses)return !clocked && meta.count>0 && meta.count<=1024 &&
+      (detail.size==expected || detail.size==expected+sizeof(rflink::RmtCaptureMeta));
   const bool carrier=detail.format==rflink::DetailFormat::carrier_bits;
   if(carrier && (!clocked || !meta.count || meta.count>384))return false;
   if(clocked && !carrier && (pulses || meta.count!=63))return false;
@@ -825,6 +828,18 @@ static std::string carrier_context_json(const rflink::DetailSnapshot& detail,
     ",\"last_burst\":"+(c.carrier_samples?std::to_string(c.last_burst):std::string("null"))+"}";
 }
 
+// Callback time is a completion observation, not a measured on-air boundary.
+static std::string rmt_capture_meta_json(const rflink::DetailSnapshot& d,const rflink::RfDetailMeta& meta){
+  const size_t offset=sizeof(meta)+size_t(meta.count)*sizeof(int32_t);
+  if(d.format!=rflink::DetailFormat::pulses || d.size!=offset+sizeof(rflink::RmtCaptureMeta))
+    return {};
+  rflink::RmtCaptureMeta m{};
+  std::memcpy(&m,d.bytes.data()+offset,sizeof(m));
+  return std::string("\"rx_epoch\":")+std::to_string(m.epoch)+
+    ",\"observed_at_us\":"+std::to_string(m.completion_us)+
+    ",\"callback_sequence\":"+std::to_string(m.callback_sequence)+
+    ",\"time_basis\":\"rmt_completion_callback\"";
+}
 static std::string fifo_stream_meta_json(const rflink::DetailSnapshot& d,const rflink::RfDetailMeta& meta){
   rflink::FifoRawMeta m{};
   std::memcpy(&m,d.bytes.data()+sizeof(meta)+meta.count,sizeof(m));
@@ -908,6 +923,8 @@ static esp_err_t raw_capture_get(httpd_req_t* req) {
       result+="\"carrier_context\":"+carrier_context_json(*detail,meta)+",";
     }
     if(detail->format==rflink::DetailFormat::pulses){
+      const auto provenance=rmt_capture_meta_json(*detail,meta);
+      if(!provenance.empty())result+=provenance+",";
       result+="\"pulses_us\":[";
       for(size_t i=0;i<meta.count;++i){
         int32_t value=0;
@@ -1229,6 +1246,8 @@ static bool export_copy_detail(const rflink::LogRecord& e,
   if(unified)json+=",\"decoder_input_count\":"+std::to_string(e.rx_decoder_count)+
                    ",\"rmt_symbols\":"+std::to_string(e.profile);
   if(pulses){
+    const auto provenance=rmt_capture_meta_json(*snapshot,meta);
+    if(!provenance.empty())json+=","+provenance;
     json+=",\"pulses_us\":[";
     for(size_t i=0;i<meta.count;++i){
       int32_t duration=0;
