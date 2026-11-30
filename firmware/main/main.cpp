@@ -355,7 +355,8 @@ static void finalize_433_capture(){
       c.count,recognized||ambiguous?int32_t(c.command):int32_t(outcome),
       c.decoder_sequence,static_cast<uint8_t>(rflink::kUnified433Capture|(c.overlap?1:0)),
       c.symbols,255,0,0,c.decoder_count);
-  if(!seq || seq>UINT32_MAX || (noise && !sample_noise))return;
+  if(!seq || seq>UINT32_MAX)return;
+  if(noise && !sample_noise)return;
   if(!detail_logs || !pending433_pulses){
     ++universal_counts[radio].fallback[6];
     return;
@@ -878,7 +879,7 @@ extern "C" void app_main(void) {
     }else{
       const size_t metadata_bytes=universal_metadata?kMetadataBytes:0;
       const size_t reserve=universal_metadata?kReserveFull:0;
-      (void)reserve;
+      (void)reserve;(void)metadata_bytes; // Host syntax stubs discard log arguments.
       const auto stats=detail_logs->stats();
       size_t bytes=0;
       for(const auto count:stats.capacity)bytes+=count;
