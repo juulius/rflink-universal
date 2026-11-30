@@ -1,3 +1,7 @@
+## Universal RX output decision — normative target, implementation pending
+
+The project owner requires identical log/quality/health output for all three radios, with receive mechanism confined to acquisition adapters. See [the universal RX evidence contract](UNIVERSAL_RX_CONTRACT.md) and current roadmap. Main still contains separate pulse/packet callbacks and streaming FIFO RAW finalization; the new common model is not implemented. #265 is an OOK sampling prototype awaiting common-interface revision, not an accepted public schema. No receiver changes in this decision.
+
 ## 433 MHz RMT regression A/B — source, CI pending
 
 Restore the former three-slot receive backend as the sole active 433
