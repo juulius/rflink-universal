@@ -32,6 +32,7 @@ public:
   esp_err_t stop();
   void poll_once();
   PulseStats stats() const { return capture_.stats(); }
+  RmtRssiObservation capture_rssi() const {return capture_.capture_rssi();}
   OokStartDiagnostics start_diagnostics() const {
     std::lock_guard<std::mutex> guard(diag_mutex_);
     return diagnostics_;
@@ -41,6 +42,7 @@ private:
   RmtPulseRx& capture_;
   RadioId radio_;
   SemaphoreHandle_t operation_lock_ = nullptr;
+  uint64_t last_rssi_attempt_us_=0;
   mutable std::mutex diag_mutex_;
   OokStartDiagnostics diagnostics_{};
 };
