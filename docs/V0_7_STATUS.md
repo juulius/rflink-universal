@@ -1,4 +1,8 @@
-## 433 MHz RMT regression A/B — source, CI pending
+## Offline FIFO integrity observations — source, CI pending (Builder 0.6.68)
+
+The offline Analyzer reports per-window bit counts, ones, transitions, longest constant run and FF/zero bytes for `fifo_stream_hex`. Adjacent windows sorted by offset within the same radio/frequency/known boot/epoch are compared only over overlapping bytes; exact and conflicting overlaps are reported separately. Duplicates are excluded from aggregate counts. Missing boot identity excludes offset comparison. Only single-device exports are suitable; adjacent comparisons are not exhaustive. Gaps between retained windows do not prove RX loss. No stitching, new protocol verdict, firmware or radio changes. Full and compact reports and the existing replay UI expose the summary. Synthetic tests added; CI and board evidence pending.
+
+## 433 MHz RMT regression A/B — merged, CI passed; board test pending
 
 Restore the former three-slot receive backend as the sole active 433
 path after repeated single-completion field observations. Preserve
@@ -16,7 +20,7 @@ The native Logs > Export full CSV can embed the exact bounded, frozen 868 MHz sy
 
 ## RX architecture decision — one maintained path per radio
 
-Target: dynamic RMT capture on both 433 MHz radios and continuous FIFO streaming on 868 MHz. The streaming transport foundation is implemented in source, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
+Target: OOK/RMT capture on both 433 MHz radios (fixed-slot A/B baseline active; dynamic arena retained in Git) and continuous FIFO streaming on 868 MHz. The streaming transport foundation is implemented in source, not an active receiver. Older transport implementations are preserved in Git history and releases, not maintained as parallel runtime alternatives after replacement validation. Preserve the currently active receivers until their replacements meet hardware/release gates, and preserve offline replay, shared codecs, TX and OTA. See [current architecture decision](RX_BUFFERING_AND_FIFO_STREAM.md).
 
 ## Streaming FIFO RAW evidence — source, CI pending
 
