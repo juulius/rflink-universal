@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "c978dce22b2f",
+  "source_fingerprint": "d023c91d9e92",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -406,8 +406,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 57715,
-      "sha256": "3cfdfc44d5e76ab46ef695c88250abebae2e1efc51790b459d5135287bd9b2fd"
+      "bytes": 60849,
+      "sha256": "687df63a35f7047826b9f0c8f8d95a2f5e125be452148c28af64a567955fa2bc"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -446,8 +446,8 @@
     },
     {
       "path": "main/rflink_log_details.hpp",
-      "bytes": 11321,
-      "sha256": "c8162eaeec22e85bd74e7cdf0ff6532c4262d5ccb33891b0ce406632bfa45179"
+      "bytes": 11536,
+      "sha256": "7c77468c448471f11939c8d2c5bea93cc9260d5a6298b1db695ffc4b41cba6b5"
     },
     {
       "path": "main/rflink_log_store.hpp",
@@ -551,8 +551,8 @@
     },
     {
       "path": "main/rflink_universal_rx_bridge.hpp",
-      "bytes": 7030,
-      "sha256": "e118ea35da9de2911e0f8a461e1f4230daf4ae48b87dcffa16cd2b41ccf4a659"
+      "bytes": 9824,
+      "sha256": "018443f246763c27d39ce73678fdb99cf9b5ae6049d1db044030fbcbbfdbe920"
     },
     {
       "path": "main/rflink_web_ota.cpp",
