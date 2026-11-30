@@ -10,7 +10,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
-#include "rflink_rmt_evidence.hpp"
 
 namespace rflink {
 enum class DetailFormat : uint8_t { none=0, pulses=1, packet=2, text=3, carrier_bits=4, fifo_stream=5 };
@@ -19,6 +18,13 @@ struct FifoRawMeta {
   uint32_t epoch=0;
   uint8_t incomplete=0;
 };
+// Volatile storage format, independent of the driver ABI.
+struct RmtRawMeta {
+  uint64_t completion_us=0;
+  uint32_t epoch=0;
+  uint32_t callback_sequence=0;
+};
+static_assert(sizeof(RmtRawMeta)==16);
 struct RfDetailMeta {
   uint32_t uptime_ms=0;
   uint32_t frequency_hz=0;
@@ -29,7 +35,7 @@ struct RfDetailMeta {
   uint8_t lqi=0;
   uint8_t has_quality=0;
 };
-constexpr size_t kMaxDetailData=sizeof(RfDetailMeta)+1024*sizeof(int32_t)+sizeof(RmtCaptureMeta);
+constexpr size_t kMaxDetailData=sizeof(RfDetailMeta)+1024*sizeof(int32_t)+sizeof(RmtRawMeta);
 struct DetailSnapshot {
   DetailFormat format=DetailFormat::none;
   uint16_t size=0;
@@ -94,7 +100,7 @@ class DetailStore {
                int16_t rssi_dbm_x2=0,uint8_t lqi=0,
                int32_t frequency_offset_hz=0,
                const void* sync_context=nullptr,size_t sync_context_size=0,
-               bool carrier_window=false,const RmtCaptureMeta* rmt_context=nullptr) {
+               bool carrier_window=false,const RmtRawMeta* rmt_context=nullptr) {
     if(!ready_ || radio>=3 || key==0 ||
        (!!pulses==!!packet) ||
        (pulses && (count<1 || count>1024)) ||
@@ -134,7 +140,7 @@ class DetailStore {
     return save(bucket,radio,key,carrier_window?DetailFormat::carrier_bits:
                 pulses?DetailFormat::pulses:DetailFormat::packet,
                 &meta,sizeof(meta),data,size,rmt_context?static_cast<const void*>(rmt_context):sync_context,
-                rmt_context?sizeof(RmtCaptureMeta):sync_context_size);
+                rmt_context?sizeof(RmtRawMeta):sync_context_size);
   }
   bool save_fifo_stream(uint64_t key,uint32_t ms,const uint8_t* data,size_t count,
                         const FifoRawMeta& stream) {
