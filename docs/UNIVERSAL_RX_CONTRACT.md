@@ -34,6 +34,10 @@ For each nullable measurement or group use a documented state and reason: measur
 
 Capture IDs must distinguish distinct acquisitions in the same boot, even identical data. Include a stable device scope or explicitly restrict comparisons to one device per export; boot IDs are device-local. Stable capture ID survives repeated exports and NTP corrections. Epoch changes on discontinuity, RX restart, profile change, TX interruption or known loss; no stitching across gaps or epochs. A capture ID is not a device ID, event ID, or transmission ID. Overlapping FIFO windows reference source offsets; common byte ranges are not independent repeats. Preserve pre-filter original pulses; filtered/normalized candidates are linked derivatives. Never silently treat synthetic idle as physical evidence.
 
+### Common finalization (phase B1)
+
+The native finalizer accepts typed RAW evidence without frequency-specific branching. Producers supply a stable capture ID, boot ID, radio ID, nonzero capture sequence, RX epoch and configured frequency; a device scope is needed for cross-device comparisons. The finalizer checks presence, not global identity uniqueness. It rejects conflicting count/kind/units, invalid source coordinates and contradictory supplied time intervals before invoking the synchronous sink. It derives only stored RAW shape facts; actual RF start/end, frame length, completeness and quality must come from evidence. Borrowed staging cannot be queued or retained without bounded ownership. The 4 KiB capture and 6 KiB health compile-time ceilings constrain staging types, not per-capture storage. Actual target footprint, common serializer and adapter wiring remain pending; no new hot-path allocation or driver behavior is introduced in B1.
+
 ## 3. Universal quality observations (RxQuality)
 
 - RSSI: CC1101 RSSI register conversion uses signed raw/2 minus nominal offset (normally 74 dB); record offset and calibration status. A packet-latched RSSI, live sample, sample correlated with a capture, and peak estimate are distinct methods. Do not present last idle sample as the capture's RSSI. RSSI is not proof of correct bits or signal identity.
