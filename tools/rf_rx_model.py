@@ -169,6 +169,15 @@ def normalize_legacy_capture(obj, meta=None, *, device_scope=None):
     if uptime is not None and uptime <= (2**64-1)//1000:
         _reported(out, "time", "observed_at_us", uptime*1000,
                   "legacy_log_uptime_ms_scaled", "derived")
+    # New pre-filter RMT details have completion-local provenance. Never
+    # substitute the current radio epoch for an older retained capture.
+    if pulses and source.get("time_basis") == "rmt_completion_callback":
+        epoch = _uint(source.get("rx_epoch"))
+        observed = _uint(source.get("observed_at_us"))
+        if epoch is not None and epoch <= 2**32-1 and observed is not None:
+            _reported(out, "identity", "rx_epoch", epoch, "rmt_completion_metadata")
+            _reported(out, "time", "observed_at_us", observed, "rmt_completion_callback")
+            _reported(out, "time", "time_basis", "rmt_completion_callback")
     utc_ms = _uint(cap.get("timestamp_utc_ms"))
     _reported(out, "time", "utc_timestamp_ms", utc_ms)
     utc = _token(cap.get("event_utc"))
