@@ -39,6 +39,12 @@ This section is the current development order, approved by the project owner on 
 5. Investigate double carrier triggers and 433 timing families; identify verified known-device evidence and document remaining uncertainty.
 6. Reconcile stale current-status documentation and diagnostic labels; then advance through decoder/device/TX/release phases.
 
+### Physical checkpoint: 433 MHz doorbell and RSSI (2026-11-30)
+
+Build 77 fixed-slot RX is running on the test board. Five owner-reported doorbell operations were performed around 20:15–20:17 local time. The export shows multiple 433.92 MHz callbacks and a promising repeatable timing hypothesis; individual detection of all five actions is not established. Do not equate missing retained details with missed RF. Distance, obstruction, antenna and receiver settings remain possible factors. Repeat five spaced actions at 1–2 m, 5 m and the normal location with identical RF settings, logging exact action times and keeping RFLink receive-only.
+
+Next independent firmware increment: record opportunistic sampled RSSI on both 433 OOK radios, correlate only samples within an estimated RMT interval and retain sample count and min/max in the original RAW detail and CSV. No changes to modem profile, RF filter, RMT allocation or live decoding. Keep missing samples explicit; investigate sampling coverage and SPI/FIFO service impact before increasing cadence. A calibrated idle baseline and SNR, current 868 streaming RSSI and offline deglitch hypotheses remain follow-up work. Do not publish private raw captures or identifiers.
+
 ### Proposed quantitative acceptance targets (not achieved results)
 
 - 72 h passive listening: zero unexpected resets, SPI errors, RMT rearm failures, software queue/ring drops or hardware FIFO overflows during normal RX.
