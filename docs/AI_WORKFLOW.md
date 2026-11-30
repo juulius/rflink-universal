@@ -27,3 +27,8 @@ This is an instruction to **check the current source**; it does not guarantee th
 4. Report tests separately: source inspection, host tests, official ESP-IDF build and physical hardware validation.
 
 Do not store private GitHub tokens, passwords or device identifiers in these instructions.
+
+
+## Universal RX contract (owner decision, 2026-11-30)
+
+Before any RF, logging, export or Analyzer work, read [UNIVERSAL_RX_CONTRACT.md](UNIVERSAL_RX_CONTRACT.md). Only hardware acquisition adapters may depend on the receive mechanism; all downstream consumers share the versioned model. Check field units, measurement method, availability and provenance rather than guessing from missing fields. Update the roadmap checkpoint and check open PR dependencies before changing code.
