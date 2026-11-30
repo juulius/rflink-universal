@@ -788,7 +788,7 @@ static bool valid_rf_detail_size(const rflink::DetailSnapshot& detail,
     return clocked && meta.count>0 && meta.count<=384 &&
       detail.size==expected+sizeof(rflink::FifoRawMeta);
   if(pulses)return !clocked && meta.count>0 && meta.count<=1024 &&
-      (detail.size==expected || detail.size==expected+sizeof(rflink::RmtCaptureMeta));
+      (detail.size==expected || detail.size==expected+sizeof(rflink::RmtRawMeta));
   const bool carrier=detail.format==rflink::DetailFormat::carrier_bits;
   if(carrier && (!clocked || !meta.count || meta.count>384))return false;
   if(clocked && !carrier && (pulses || meta.count!=63))return false;
@@ -831,9 +831,9 @@ static std::string carrier_context_json(const rflink::DetailSnapshot& detail,
 // Callback time is a completion observation, not a measured on-air boundary.
 static std::string rmt_capture_meta_json(const rflink::DetailSnapshot& d,const rflink::RfDetailMeta& meta){
   const size_t offset=sizeof(meta)+size_t(meta.count)*sizeof(int32_t);
-  if(d.format!=rflink::DetailFormat::pulses || d.size!=offset+sizeof(rflink::RmtCaptureMeta))
+  if(d.format!=rflink::DetailFormat::pulses || d.size!=offset+sizeof(rflink::RmtRawMeta))
     return {};
-  rflink::RmtCaptureMeta m{};
+  rflink::RmtRawMeta m{};
   std::memcpy(&m,d.bytes.data()+offset,sizeof(m));
   return std::string("\"rx_epoch\":")+std::to_string(m.epoch)+
     ",\"observed_at_us\":"+std::to_string(m.completion_us)+
