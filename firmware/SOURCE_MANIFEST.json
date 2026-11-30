@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "7d24fa710f19",
+  "source_fingerprint": "0adfaaf66bb4",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -295,6 +295,11 @@
       "sha256": "406b1b14cd46e18d1bbe25e37dac54052d8d79d058e94bb775b7d3afdb9bbdfa"
     },
     {
+      "path": "components/rflink_radio_hal/include/rflink_universal_rx_json.hpp",
+      "bytes": 23255,
+      "sha256": "2a2ac54da5225cbe9b8cd714234fee97a3de9c724bad2945ed370cf3e741c04c"
+    },
+    {
       "path": "components/rflink_radio_hal/rflink_cc1101_spi.cpp",
       "bytes": 16769,
       "sha256": "9ffd365aa464ecdc2ca915063cb96bcbd5da235742b69c16a2d4b44eab4679f1"
@@ -396,8 +401,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 53859,
-      "sha256": "2a4ac750fbcb2b10ea366e6175f9c0ffab8fc64a0278898ea45c7fc3ba588888"
+      "bytes": 54037,
+      "sha256": "772a3b677ecf10ab9e7de5b72621d80ad237e10ce7973a0be5810255805168e6"
     },
     {
       "path": "main/rflink_boot_history.hpp",
