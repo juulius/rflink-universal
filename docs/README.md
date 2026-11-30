@@ -5,6 +5,7 @@
 ## For everyone
 
 - [Approved RX logging and detection roadmap](RX_LOGGING_ROADMAP.md)
+- [Universal RX evidence and diagnostics contract](UNIVERSAL_RX_CONTRACT.md)
 
 - [Getting started and common terms](GETTING_STARTED.md)
 - [Current development and test status](V0_7_STATUS.md)

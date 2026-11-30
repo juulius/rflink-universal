@@ -4,7 +4,11 @@
 **Target:** native ESP-IDF v0.7, ESP32-S3 N16R8, three CC1101s.  
 **Date:** 2026-11-16; architecture decision updated 2026-11-17. **Tracking roadmap:** [#163](https://github.com/juulius/rflink-universal/issues/163).
 
-## Current decision supersedes the historical proposal
+## Current universal output decision — 2026-11-30
+
+[Universal RX evidence and diagnostics contract](UNIVERSAL_RX_CONTRACT.md) is normative: one common capture, quality and health output, independent of receive mechanism. Hardware adapters alone depend on the acquisition transport. Current main/Experimental uses fixed-slot OOK/RMT and continuous FSK/FIFO; the sync design and old dynamic-arena assumptions below are historical. No parallel live receivers or forced RAW conversion. The output migration does not itself change physical receiver settings.
+
+## Earlier decision (historical proposal)
 
 See [RX buffering and streaming](RX_BUFFERING_AND_FIFO_STREAM.md) for the current target: dynamic RMT on both 433 MHz radios and one continuous FIFO streaming path on 868 MHz. The older synchronous DATA+CLOCK plan below is historical, not a second long-term active receiver. Keep older implementations reproducible in Git/releases and retire superseded live paths only after replacement validation. Shared codecs and historical offline replay remain supported.
 

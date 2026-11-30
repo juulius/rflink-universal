@@ -1,8 +1,20 @@
 # Unified RFLink RX logging and detection roadmap
 
-## Current approved roadmap — 2026-11-30
+## Current priority — universal output (2026-11-30, owner confirmed)
 
-This section is the current development order, approved by the project owner on 2026-11-30. It supersedes the older phase numbering and receiver assumptions in the historical plan below. Preserve the earlier implementation notes as technical history; do not reactivate retired receivers merely because historical notes describe them.
+The owner explicitly requires identical logged evidence and quality fields for every radio, and only the hardware driver may need to know how reception works. [Universal RX evidence and diagnostics contract](UNIVERSAL_RX_CONTRACT.md) is the normative design. Its implementation sequence A–E takes precedence over the earlier work order below; the earlier reliability gates and physical measurements remain relevant.
+
+1. Define and host-test the common schema/types, field dictionary, legacy normalizer, stable capture IDs and cross-radio synthetic fixtures.
+2. Connect existing RMT and active streaming FIFO adapters to one capture interface and common finalizer/serializer, preserving existing receiver and retention behavior.
+3. Unify RSSI/carrier/quality and health measurements, with explicit availability, coverage and safe scheduling. Address FIFO service deadlines separately; preserve the build 77 baseline.
+4. Deliver identical Logviewer, CSV, capture JSON and Analyzer output and verify cross-radio parity plus older export compatibility.
+5. Improve common observation/classification, offline deglitch/bit-pattern analysis and controlled RF validation before adding live decoders.
+
+Checkpoint: #260/#262 merged. Build 77 is running; first doorbell test shows useful captures, but five reported actions cannot be individually confirmed. Distance/obstruction and actual missed reception remain unresolved. Keep build 77 for repeat tests at known distances with exact action times. #263 is merged; #264 is the next independent Analyzer increment, reconciled against #263, with fresh CI required before merge. Their analysis functions are reusable, not the final public contract. #265 is held as a draft; its OOK-specific RSSI public fields must be reworked before merge. Do not equate historical 868 sync RSSI with actual streaming FIFO RSSI. No changes to hardware or firmware made in this design checkpoint.
+
+## Earlier approved roadmap — 2026-11-30 (historical work order; reliability gates retained)
+
+This section records the earlier development order approved on 2026-11-30; the universal output checkpoint above supersedes its ordering. It supersedes the older phase numbering and receiver assumptions in the historical plan below. Preserve the earlier implementation notes as technical history; do not reactivate retired receivers merely because historical notes describe them.
 
 **Start here in every new development conversation.** Read AGENTS.md, V0_7_STATUS.md, this roadmap, the latest main commits and open PRs. Verify the installed firmware/Builder versions and newest measurements separately. Update this checkpoint when a PR is merged or physical acceptance changes; record the next concrete action. A merged PR or passing host test is not a hardware acceptance result.
 
