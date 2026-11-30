@@ -1,0 +1,106 @@
+#pragma once
+// Migration bridge for the existing retained FIFO evidence path. The ordinary
+// consumer owns this staging object; no ISR or dedicated FIFO task may call it.
+// No heap allocation, raw copy or serialization is performed here.
+#include "rflink_universal_rx_finalize.hpp"
+#include "rflink_fifo_raw_window.hpp"
+#include "rflink_log_details.hpp"
+#include <cstdio>
+#include <new>
+
+namespace rflink {
+namespace universal {
+
+class RetainedCaptureStage {
+  RxCapture capture_{};
+  char boot_text_[16]{};
+  char capture_text_[64]{};
+ public:
+  RetainedCaptureStage()=default;
+  RetainedCaptureStage(const RetainedCaptureStage&)=delete;
+  RetainedCaptureStage& operator=(const RetainedCaptureStage&)=delete;
+
+  // The legacy event sequence uniquely identifies one retained capture within
+  // a boot. It is not a hardware callback count or RF transmission number.
+  // Identity is device-local; never compare it across devices without scope.
+  bool begin(uint32_t boot,uint64_t event_sequence,uint8_t radio,
+             uint32_t frequency_hz,uint32_t epoch,uint64_t observed_us,
+             RxRawView raw) {
+    // Reconstruct in place, avoiding a multi-KiB temporary on the task stack.
+    capture_.~RxCapture();
+    new(&capture_) RxCapture{};
+    if(!boot || !event_sequence || !frequency_hz)return false;
+    const int bn=std::snprintf(boot_text_,sizeof(boot_text_),"%lu",static_cast<unsigned long>(boot));
+    const int cn=std::snprintf(capture_text_,sizeof(capture_text_),"retained-v1:%lu:%u:%llu",
+      static_cast<unsigned long>(boot),unsigned(radio),static_cast<unsigned long long>(event_sequence));
+    if(bn<=0 || size_t(bn)>=sizeof(boot_text_) || cn<=0 || size_t(cn)>=sizeof(capture_text_))return false;
+    capture_.identity.boot_id.set(Text(boot_text_,size_t(bn)),State::reported,"persistent_boot_sequence");
+    capture_.identity.capture_id.set(Text(capture_text_,size_t(cn)),State::derived,"retained_event_identity_v1");
+    capture_.identity.capture_sequence.set(event_sequence,State::derived,"retained_event_sequence");
+    capture_.identity.event_sequence.set(event_sequence,State::reported,"log_store_sequence");
+    capture_.identity.radio_id.set(radio,State::reported,"receiver_adapter");
+    capture_.identity.rx_epoch.set(epoch,State::reported,"receiver_epoch");
+    capture_.rf.frequency_hz.set(frequency_hz,State::reported,"configured_receive_profile");
+    capture_.time.observed_at_us.set(observed_us,State::reported,"consumer_monotonic_clock");
+    capture_.time.time_basis.set("consumer_uptime",State::reported,"receiver_adapter");
+    capture_.raw=raw;
+    return true;
+  }
+  RxCapture& staging(){return capture_;}
+};
+
+// Existing storage is deliberately a compatibility sink: it translates the
+// typed universal capture back to the exact old compact binary representation.
+// No second log row, buffer, RAW copy, or new public JSON field is created.
+class LegacyFifoDetailSink final:public RxCaptureSink {
+  DetailStore& store_;
+  uint64_t key_;
+  uint32_t ms_;
+ public:
+  bool saved=false;
+  LegacyFifoDetailSink(DetailStore& store,uint64_t key,uint32_t ms):
+    store_(store),key_(key),ms_(ms){}
+  void on_capture(const RxCapture& c) override {
+    const auto* offset=c.raw_metadata.source_offset.value();
+    const auto* trigger=c.raw_metadata.trigger_offset.value();
+    const auto* epoch=c.identity.rx_epoch.value();
+    const auto* state=c.integrity.capture_state.value();
+    const auto* unit=c.raw_metadata.source_offset_unit.value();
+    const auto* trigger_unit=c.raw_metadata.trigger_offset_unit.value();
+    if(c.raw.kind()!=EvidenceKind::fifo_bytes || !offset || !trigger ||
+       !epoch || *epoch>UINT32_MAX || !state ||
+       (*state!="incomplete" && *state!="complete_window") ||
+       !unit || *unit!="bytes" || !trigger_unit || *trigger_unit!="bytes")return;
+    FifoRawMeta meta{};
+    meta.offset=*offset;meta.trigger_offset=*trigger;
+    meta.epoch=static_cast<uint32_t>(*epoch);
+    meta.incomplete=*state=="incomplete"?1:0;
+    saved=store_.save_fifo_stream(key_,ms_,c.raw.bytes(),c.raw.count(),meta);
+  }
+};
+
+inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
+    uint32_t boot,uint64_t event_sequence,uint64_t observed_us,
+    const FifoRawWindow& w,RxCaptureSink& sink) {
+  // Avoid reading beyond the collector's owned byte array if it is corrupt.
+  const auto raw=w.size<=w.bytes.size()
+    ?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{};
+  if(!stage.begin(boot,event_sequence,2,868300000u,w.epoch,observed_us,raw))
+    return CaptureCheck::missing_identity;
+  auto& c=stage.staging();
+  c.rf.transport.set("streaming_fifo",State::reported,"receiver_adapter");
+  c.rf.modulation.set("fsk2",State::reported,"configured_receive_profile");
+  c.raw_metadata.original_format.set("fifo_stream_hex",State::reported,"legacy_detail_format");
+  c.raw_metadata.capture_phase.set("carrier_associated_window",State::reported,"receiver_adapter");
+  c.raw_metadata.source_offset.set(w.offset,State::reported,"fifo_stream_coordinate");
+  c.raw_metadata.source_offset_unit.set("bytes",State::reported,"fifo_stream_coordinate");
+  c.raw_metadata.trigger_offset.set(w.trigger_offset,State::reported,"fifo_stream_coordinate");
+  c.raw_metadata.trigger_offset_unit.set("bytes",State::reported,"fifo_stream_coordinate");
+  c.integrity.capture_state.set(w.incomplete?"incomplete":"complete_window",State::reported,"window_collector");
+  // No hardware CRC, carrier boundary, packet completeness, RSSI or duration
+  // inferred from a FIFO window. Preserve precisely what the collector knows.
+  return dispatch_capture(c,sink);
+}
+static_assert(sizeof(RetainedCaptureStage)<=4224,"retained capture staging exceeds bounded budget");
+} // namespace universal
+} // namespace rflink
