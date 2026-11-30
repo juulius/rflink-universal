@@ -88,6 +88,52 @@ int main() {
   }
   workspace->pulses()[0]=-123;
   assert(workspace->pulses()[0]==-123);
+  // Common stage and original pulse storage coexist; reuse the stage
+  // across all three radio IDs without retaining borrowed views.
+  auto stage=std::make_unique<RetainedCaptureStage>();
+  auto pulse_store=std::make_unique<DetailStore>();
+  assert(pulse_store->configure(2,128));
+  assert(pulse_store->stats().capacity[4]==384*1024*2/100-128);
+  assert(pulse_store->stats().capacity[0]==512*1024*2/100);
+  assert(pulse_store->stats().capacity[6]==256*1024*2/100);
+  for(unsigned radio=0;radio<2;++radio){
+    for(unsigned i=0;i<1024;++i)workspace->pulses()[i]=i%2?-int32_t(i+1):int32_t(i+1);
+    const RmtRawMeta provenance{123456+radio,7+radio,42+radio};
+    const uint64_t event=100+radio;
+    const uint64_t pulse_key=(uint64_t(3)<<62)|event;
+    const uint32_t freq=radio==0?433420000:433920000;
+    LegacyPulseDetailSink sink(*pulse_store,pulse_key,124,false,provenance.callback_sequence);
+    assert(dispatch_retained_pulses(*stage,7,event,radio,freq,workspace->pulses(),1024,
+      radio?2:0,provenance,sink)==CaptureCheck::ok);
+    assert(sink.saved);
+    const auto& c=stage->staging();
+    assert(c.raw.pulses()==workspace->pulses());
+    assert(*c.identity.radio_id.value()==radio && *c.identity.rx_epoch.value()==7+radio);
+    assert(*c.time.time_basis.value()=="rmt_completion_callback");
+    assert(*c.time.observed_at_us.value()==123456+radio);
+    assert(!c.time.duration_us.value() && !c.quality.rssi_last_dbm.value());
+    assert(!c.raw_metadata.bit_count.value());
+    assert(*c.integrity.saturation.value()==bool(radio));
+    auto snapshot=std::make_unique<DetailSnapshot>();
+    assert(pulse_store->copy(radio,radio,pulse_key,snapshot.get()));
+    RfDetailMeta meta{};
+    RmtRawMeta copied{};
+    std::memcpy(&meta,snapshot->bytes.data(),sizeof(meta));
+    assert(meta.frequency_hz==freq && meta.count==1024);
+    assert(std::memcmp(snapshot->bytes.data()+sizeof(meta),workspace->pulses(),4096)==0);
+    std::memcpy(&copied,snapshot->bytes.data()+sizeof(meta)+4096,sizeof(copied));
+    assert(copied.epoch==provenance.epoch && copied.completion_us==provenance.completion_us &&
+           copied.callback_sequence==provenance.callback_sequence);
+    LegacyPulseDetailSink reject(*pulse_store,pulse_key+20,124,false,42);
+    assert(dispatch_retained_pulses(*stage,0,event,radio,freq,workspace->pulses(),1024,
+      0,provenance,reject)==CaptureCheck::missing_identity);
+    assert(!reject.saved);
+  }
+  w.size=4;w.trigger_offset=102;
+  Inspect inspect;
+  assert(dispatch_retained_fifo(*stage,7,42,123456,w,inspect)==CaptureCheck::ok);
+  assert(inspect.called);
+  assert(workspace->pulses()[1023]==-1024);
   std::printf("Host shared staging: %zu bytes\n",sizeof(RetainedCaptureWorkspace));
 }
 '''
