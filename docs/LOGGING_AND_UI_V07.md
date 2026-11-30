@@ -4,6 +4,10 @@ This is the migration contract for **Radioactive v0.7**, not an obsolete
 ESPHome v0.6 manual. Do not call a feature complete merely because the source
 builds; confirm it on the three-radio hardware board.
 
+## Universal output requirement — 2026-11-30
+
+The [universal RX evidence contract](UNIVERSAL_RX_CONTRACT.md) governs future logging, quality and diagnostic changes. All radio rows and capture details share names, units, provenance and availability; transport-specific RAW evidence remains typed. No separate public logging path by frequency. Existing retention and UI acceptance requirements remain.
+
 ## What the user should see
 
 - **Status**: one compact health strip (radio status, RX/TX activity,
