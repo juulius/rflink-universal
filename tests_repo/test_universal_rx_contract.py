@@ -87,6 +87,24 @@ class UniversalRxContractTests(unittest.TestCase):
         self.assertEqual(identity(a), identity(b))
         self.assertNotEqual(identity(a), identity(c))
 
+    def test_rmt_completion_provenance(self):
+        old = pulse()
+        new = dict(old, rx_epoch=7, observed_at_us=1234567,
+                   callback_sequence=42, time_basis="rmt_completion_callback")
+        a = model.normalize_legacy_capture(old)
+        b = model.normalize_legacy_capture(new)
+        self.assertIsNone(a["identity"]["rx_epoch"]["value"])
+        self.assertEqual(b["identity"]["rx_epoch"]["value"], 7)
+        self.assertEqual(b["time"]["observed_at_us"]["value"], 1234567)
+        self.assertEqual(b["time"]["time_basis"]["value"], "rmt_completion_callback")
+        self.assertIsNone(b["time"]["start_us"]["value"])
+        self.assertIsNone(b["time"]["end_us"]["value"])
+        self.assertIsNone(b["time"]["duration_us"]["value"])
+        self.assertEqual(a["raw"]["data"]["value"], b["raw"]["data"]["value"])
+        self.assertEqual(a["identity"]["capture_id"]["value"], b["identity"]["capture_id"]["value"])
+        malformed = model.normalize_legacy_capture(dict(new, rx_epoch=-1))
+        self.assertIsNone(malformed["identity"]["rx_epoch"]["value"])
+
     def test_quality_zero_and_missing_are_distinct(self):
         c = model.normalize_legacy_capture(packet(rssi_dbm=-74.5,lqi=0,frequency_offset_hz=0))
         q = c["quality"]
