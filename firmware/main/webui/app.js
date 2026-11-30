@@ -232,6 +232,9 @@ function renderReceiverEvidence(){
       fmt(s[prefix+'queue_drops'])+' completion queue losses, last full '+
       fmt(s[prefix+'last_full_symbols'])+'/'+
       fmt(s[prefix+'capture_capacity'])+' RMT symbols'+
+      (Number.isFinite(s[prefix+'rssi_samples'])?
+       ' · last sampled RSSI '+(Number.isFinite(s[prefix+'rssi_dbm_x2'])?(s[prefix+'rssi_dbm_x2']/2).toFixed(1)+' dBm':'unavailable')+
+       ' · '+fmt(s[prefix+'rssi_samples'])+' samples / '+fmt(s[prefix+'rssi_missed'])+' missed reads':'')+
       (Number.isFinite(s[prefix+'last_forwarded_pulses'])?
        ', last forwarded '+fmt(s[prefix+'last_forwarded_pulses'])+' pulses':'');
   });
@@ -747,7 +750,10 @@ async function populateRawCapture(node){
     };
     node.textContent=(pre?'GDO2 PRE-FILTER capture':'GDO2 decoded-input capture')+
       ' · '+frame.pulses_us.length+' signed pulse durations · '+frame.frequency_hz+hash+
-      ' Hz'+signalObservationText(frame.observation)+'\nHigh: '+highs.length+' · Low: '+lows.length+
+      ' Hz'+signalObservationText(frame.observation)+
+      (frame.ook_rssi?.samples>0 && Number.isFinite(frame.ook_rssi.min_rssi_dbm_x2) && Number.isFinite(frame.ook_rssi.max_rssi_dbm_x2)?
+        '\nApproximate sampled RSSI: '+(frame.ook_rssi.min_rssi_dbm_x2/2).toFixed(1)+' to '+(frame.ook_rssi.max_rssi_dbm_x2/2).toFixed(1)+' dBm · '+frame.ook_rssi.samples+' samples (estimated RMT interval)':
+        '\nCapture RSSI unavailable (no associated samples)')+'\nHigh: '+highs.length+' · Low: '+lows.length+
       '\nPulse widths (high; 50µs bins): '+mostCommon(highs)+
       '\nGap widths (low; 50µs bins): '+mostCommon(lows)+
       '\nPulse periods (high + next gap): '+mostCommon(periods)+
