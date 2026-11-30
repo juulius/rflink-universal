@@ -27,6 +27,8 @@ struct RfDetailMeta {
   int16_t rssi_dbm_x2=0;
   uint8_t lqi=0;
   uint8_t has_quality=0;
+  uint16_t ook_rssi_samples=0;
+  int16_t ook_rssi_min_dbm_x2=0,ook_rssi_max_dbm_x2=0;
 };
 constexpr size_t kMaxDetailData=sizeof(RfDetailMeta)+1024*sizeof(int32_t);
 struct DetailSnapshot {
@@ -93,7 +95,8 @@ class DetailStore {
                int16_t rssi_dbm_x2=0,uint8_t lqi=0,
                int32_t frequency_offset_hz=0,
                const void* sync_context=nullptr,size_t sync_context_size=0,
-               bool carrier_window=false) {
+               bool carrier_window=false,uint16_t ook_rssi_samples=0,
+               int16_t ook_rssi_min_dbm_x2=0,int16_t ook_rssi_max_dbm_x2=0) {
     if(!ready_ || radio>=3 || key==0 ||
        (!!pulses==!!packet) ||
        (pulses && (count<1 || count>1024)) ||
@@ -111,6 +114,11 @@ class DetailStore {
     meta.has_quality=has_quality?1:0;
     meta.rssi_dbm_x2=rssi_dbm_x2;meta.lqi=lqi;
     meta.frequency_offset_hz=frequency_offset_hz;
+    if(pulses && radio<2 && ook_rssi_samples && ook_rssi_min_dbm_x2<=ook_rssi_max_dbm_x2){
+      meta.ook_rssi_samples=ook_rssi_samples;
+      meta.ook_rssi_min_dbm_x2=ook_rssi_min_dbm_x2;
+      meta.ook_rssi_max_dbm_x2=ook_rssi_max_dbm_x2;
+    }
     uint32_t hash=2166136261u;
     for(size_t i=0;i<count;++i) {
       if(pulses){
