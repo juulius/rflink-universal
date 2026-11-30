@@ -180,6 +180,12 @@ function summary(slot){
     'minor'));
   }
  }
+ const fifo=report.fifo_stream_insights?.summary;
+ if(fifo?.windows){
+  el.append(make('p','868 streaming FIFO: '+fifo.unique_windows+' retained windows · '+fifo.incomplete_windows+' incomplete · '+fifo.matching_overlap_pairs+' exact / '+fifo.conflicting_overlap_pairs+' conflicting adjacent overlaps.','minor'));
+  el.append(make('p',fifo.ff_bytes+' FF bytes / '+fifo.retained_bytes+' retained bytes (overlaps included). Compare single-device exports only; gaps between retained windows are not proof of RX loss or complete RF frames.','minor'));
+  if(fifo.missing_boot_windows)el.append(make('p',fifo.missing_boot_windows+' windows lack boot identity and were excluded from offset comparisons.','minor'));
+ }
  const sync=report.rf868_insights?.summary;
  if(sync?.windows)el.append(make('p',sync.windows+' automatic 868 windows ('+(sync.carrier_windows||0)+' carrier-triggered) · '+
   (sync.exact_repeat_groups||0)+' identical-window groups · '+
@@ -301,6 +307,8 @@ function compactReplayDiagnosis(report){
     verified_protocol:false
    }))
   },
+  fifo_stream_insights:{available:report.fifo_stream_insights?.version===1,
+   summary:selectCounts(report.fifo_stream_insights?.summary||{},["windows","unique_windows","complete_windows","incomplete_windows","duplicate_rows_ignored","missing_boot_windows","retained_bytes","ff_bytes","zero_bytes","adjacent_pairs","overlap_pairs","matching_overlap_pairs","conflicting_overlap_pairs","matching_overlap_bytes","conflicting_overlap_bytes","adjacent_without_overlap","unretained_gap_pairs"])},
   rf868_insights:{available:report.rf868_insights?.version===1,
    summary:selectCounts(report.rf868_insights?.summary||{},['windows','carrier_windows','exact_repeat_groups',
     'windows_in_repeat_groups','windows_with_carrier_high','carrier_sampled','carrier_not_recorded',

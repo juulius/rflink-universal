@@ -1,5 +1,11 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.68 (offline streaming FIFO evidence)
+
+- Compare adjacent retained FIFO windows from the same boot, frequency and epoch by byte offset; report exact overlap and conflicting bytes separately.
+- Show per-window bit statistics and aggregate FF/zero-byte counts. Retained gaps are not necessarily RX loss; no stitching, live decoding or firmware changes.
+- Include these observations in full and compact replay reports. Use single-device exports only.
+
 ## v0.6.67 (editable installed hardware profiles)
 
 - Edit GPIO, SPI speed and Wi-Fi settings for an existing managed RFLink without creating a second device.

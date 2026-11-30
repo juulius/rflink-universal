@@ -807,10 +807,87 @@ def analyze_sync_evidence(captures, outputs):
     return {"version":1,"summary":dict(counts),"repeated_groups":repeated[:40]}
 
 
+def analyze_fifo_stream_evidence(captures, outputs):
+    """Describe retained bytes and adjacent offset overlap, never stitch or decode.
+
+    Boot IDs are device-local. Use a single-device export; equal IDs in a
+    mixed-device bundle do not establish common provenance. Unknown boot IDs
+    are excluded from offset comparisons. Only adjacent sorted windows are
+    compared, so nested/nonadjacent overlaps are not exhaustively audited.
+    """
+    counts = collections.Counter(dict.fromkeys((
+        "windows", "unique_windows", "complete_windows", "incomplete_windows",
+        "duplicate_rows_ignored", "missing_boot_windows", "retained_bytes",
+        "ff_bytes", "zero_bytes", "adjacent_pairs", "overlap_pairs",
+        "matching_overlap_pairs", "conflicting_overlap_pairs",
+        "matching_overlap_bytes", "conflicting_overlap_bytes",
+        "adjacent_without_overlap", "unretained_gap_pairs"), 0))
+    groups = collections.defaultdict(list)
+    seen = set()
+    for cap, out in zip(captures, outputs):
+        if cap["format"] != "fifo_stream_hex":
+            continue
+        counts["windows"] += 1
+        data = bytes.fromhex(cap["hex"])
+        bits = "".join(f"{byte:08b}" for byte in data)
+        out["fifo_stream_evidence"] = {
+            "bit_count": len(bits), "ones": bits.count("1"),
+            "transitions": sum(a != b for a, b in zip(bits, bits[1:])),
+            "longest_constant_run": max(len(m.group(0)) for m in re.finditer(r"0+|1+", bits)),
+            "ff_bytes": data.count(255), "zero_bytes": data.count(0),
+        }
+        boot = cap.get("boot_id")
+        known_boot = type(boot) in (str, int) and bool(str(boot).strip())
+        boot = str(boot).strip() if known_boot else None
+        start = cap["stream_offset"]
+        key = (cap["capture_id"], boot, cap["stream_epoch"], start,
+               cap["trigger_offset"], cap["incomplete"], data)
+        if key in seen:
+            counts["duplicate_rows_ignored"] += 1
+            continue
+        seen.add(key)
+        counts["unique_windows"] += 1
+        counts["incomplete_windows" if cap["incomplete"] else "complete_windows"] += 1
+        counts["retained_bytes"] += len(data)
+        counts["ff_bytes"] += data.count(255)
+        counts["zero_bytes"] += data.count(0)
+        if not known_boot:
+            counts["missing_boot_windows"] += 1
+            continue
+        groups[(cap["radio"], cap["frequency_hz"], boot, cap["stream_epoch"])].append(
+            (start, data, cap["capture_id"], out))
+    for group in groups.values():
+        group.sort(key=lambda x: (x[0], x[2]))
+        for prev, cur in zip(group, group[1:]):
+            a, ad, _, _ = prev
+            b, bd, _, out = cur
+            counts["adjacent_pairs"] += 1
+            overlap = min(a + len(ad), b + len(bd)) - b
+            evidence = out["fifo_stream_evidence"]
+            if overlap <= 0:
+                counts["adjacent_without_overlap"] += 1
+                gap = b - (a + len(ad))
+                if gap:
+                    counts["unretained_gap_pairs"] += 1
+                evidence["previous_window_relation"] = "unretained_gap" if gap else "adjacent"
+                continue
+            counts["overlap_pairs"] += 1
+            differences = sum(x != y for x, y in zip(ad[b-a:b-a+overlap], bd[:overlap]))
+            counts["matching_overlap_bytes"] += overlap - differences
+            counts["conflicting_overlap_bytes"] += differences
+            counts["conflicting_overlap_pairs" if differences else "matching_overlap_pairs"] += 1
+            evidence.update(previous_window_relation="conflict" if differences else "exact_overlap",
+                            overlap_bytes=overlap, differing_bytes=differences)
+    return {"version": 1, "summary": dict(counts),
+            "scope": "single_device_adjacent_windows_same_boot_epoch",
+            "protocol_verified": False}
+
+
 def make_report(captures, counters, issues, structural_only=False, rtl433=False):
     outputs = replay(captures, structural_only=structural_only)
     rf433_insights = analyze_433_evidence(captures, outputs)
     rf868_insights = analyze_sync_evidence(captures, outputs)
+    fifo_stream_insights = analyze_fifo_stream_evidence(captures, outputs)
     signal_families = analyze_signal_families(captures, outputs)
     ramses_prefixes = analyze_prefixes(captures, outputs) if not structural_only else None
     rtl433_report = compare_rtl433(captures, outputs) if rtl433 and not structural_only else None
@@ -833,6 +910,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
         "results": outputs,
         "rf433_insights": rf433_insights,
         "rf868_insights": rf868_insights,
+        "fifo_stream_insights": fifo_stream_insights,
         "rf868_similarity": compare_windows(captures),
         "ramses_prefix_insights": ramses_prefixes,
         "signal_families": signal_families,
@@ -843,7 +921,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
             "868 protocol checks reuse firmware RAMSES-II/Itho built-in codecs; installed user recipes are not loaded.",
             "Automatic preamble and carrier windows are independent fragments; only contiguous blocks within one capture may be scanned together. Itho structural hits and embedded RAMSES matches are reported separately.",
             "The current 868 CC1101 RX profile has hardware CRC disabled; LQI is not CRC verification.",
-            "Streaming FIFO windows are retained as observation-only bytes with epoch and offsets, never treated as legacy packets or joined across windows.",
+            "Streaming FIFO windows are observation-only; adjacent offset comparisons require a single-device export and matching boot/epoch. Gaps between retained windows are not proof of transport loss. No stitching or legacy packet decoding.",
             "No radio hardware is accessed and no RF transmission is performed.",
             "Reports omit raw RF values and device identities; optional capture bundles contain sensitive bytes.",
         ],
