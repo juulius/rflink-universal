@@ -21,6 +21,7 @@
 // Compile the universal contract and staging ceilings on the target ABI;
 // no live acquisition or export call is connected in phase B2.
 #include "rflink_universal_rx_json.hpp"
+#include "rflink_universal_rx_bridge.hpp"
 #include "rflink_rmt_rx.hpp"
 #include "rflink_ook_rx.hpp"
 #include "rflink_native_decoder.hpp"
@@ -80,6 +81,12 @@ static rflink::RadioManager* rx_manager=nullptr;
 static rflink::Cc1101SpiBus* rx_bus=nullptr;
 static rflink::LogStore* event_logs=nullptr;
 static rflink::DetailStore* detail_logs=nullptr;
+// Owned by the ordinary RX consumer only. Optional PSRAM staging; if absent,
+// preserve legacy RAW retention. Never allocate in the FIFO service task.
+static rflink::universal::RetainedCaptureStage* universal_stage=nullptr;
+static uint64_t universal_fallback[7]={}; // CaptureCheck 1..5, unavailable=6
+static uint64_t universal_storage_failures=0;
+static uint64_t universal_dispatches=0;
 #if RFLINK_ENABLE_SYNC_868_BENCH
 // The radio RX worker ONLY performs a zero-wait copy to a fixed queue.
 // All codec work runs in a separate, lower-priority FreeRTOS task.
@@ -444,6 +451,32 @@ static void log_capture_outcomes(){
 // RMT/FIFO RX path may stop after an error. Check every five seconds by
 // elapsed milliseconds, independent of the FreeRTOS scheduler tick rate.
 // Never reset a radio currently managed for TX/switching.
+// Report only intervals with migration failures, not ordinary RF activity.
+// Numeric reasons belong to the common validation interface, not hardware.
+static void log_universal_capture_outcomes(){
+  static uint64_t previous[8]={};
+  const uint64_t total[8]={0,universal_fallback[1],universal_fallback[2],
+    universal_fallback[3],universal_fallback[4],universal_fallback[5],
+    universal_fallback[6],universal_storage_failures};
+  for(unsigned reason=1;reason<8;++reason){
+    const auto delta=total[reason]-previous[reason];
+    if(!delta || !event_logs)continue;
+    const auto seq=event_logs->push(rflink::LogStream::system,
+      rflink::LogCode::rx_universal_capture_fallback,boot_uptime_ms(),2,
+      rflink::LogSeverity::warning,static_cast<uint16_t>(delta>UINT16_MAX?UINT16_MAX:delta),
+      static_cast<int32_t>(reason));
+    if(seq && detail_logs){
+      char detail[192];
+      const int len=snprintf(detail,sizeof(detail),
+        "Universal RX migration: reason=%u; interval=%llu; boot_total=%llu; validated_dispatches=%llu",
+        reason,static_cast<unsigned long long>(delta),static_cast<unsigned long long>(total[reason]),
+        static_cast<unsigned long long>(universal_dispatches));
+      if(len>0 && size_t(len)<sizeof(detail))detail_logs->save_text(4,seq,detail,size_t(len));
+    }
+    previous[reason]=total[reason];
+  }
+}
+
 static uint32_t rx_recovery_attempts[3]={};
 static uint32_t rx_recovery_successes[3]={};
 static uint8_t rx_health_failures[3]={}; // Three consecutive 5-second failures.
@@ -656,7 +689,22 @@ void radio_rx_task(void*) {
         rflink::FifoRawMeta meta{};
         meta.offset=w.offset;meta.trigger_offset=w.trigger_offset;
         meta.epoch=w.epoch;meta.incomplete=w.incomplete;
-        (void)detail_logs->save_fifo_stream(kKey|seq,ms,w.bytes.data(),w.size,meta);
+        using namespace rflink::universal;
+        if(universal_stage){
+          LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
+          const auto result=dispatch_retained_fifo(*universal_stage,rflink::time_boot_id(),seq,
+              static_cast<uint64_t>(esp_timer_get_time()),w,sink);
+          if(result==CaptureCheck::ok){
+            ++universal_dispatches;
+            if(!sink.saved)++universal_storage_failures;
+            return;
+          }
+          ++universal_fallback[static_cast<unsigned>(result)];
+        }else ++universal_fallback[6];
+        // During migration a rejected envelope is not a reason to discard
+        // original evidence. The existing detail store remains authoritative.
+        if(!detail_logs->save_fifo_stream(kKey|seq,ms,w.bytes.data(),w.size,meta))
+          ++universal_storage_failures;
       };
       rflink::FifoStreamChunk chunk{};
       for(unsigned n=0;n<8 && rx868stream->pop(chunk);++n)
@@ -706,6 +754,7 @@ void radio_rx_task(void*) {
     if(static_cast<uint32_t>(now_ms-last_capture_summary_ms)>=30000u){
       last_capture_summary_ms=now_ms;
       log_capture_outcomes();
+      log_universal_capture_outcomes();
     }
     rflink::time_service_poll(); // at most one NVS time-anchor write per boot
     rx_worker_cycles.fetch_add(1,std::memory_order_relaxed);
@@ -776,6 +825,25 @@ extern "C" void app_main(void) {
       1024,sizeof(int32_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
   if(!detail_logs || !pending433_pulses)
     ESP_LOGW("rflink.logs","433 original detail staging unavailable; compact logging continues");
+#if RFLINK_ENABLE_STREAM_868
+  // Include staging in the same detail budget and leave the existing free
+  // PSRAM floor intact. Failure does not affect receiver or legacy storage.
+  if(detail_logs){
+    const auto stats=detail_logs->stats();
+    size_t reserved=stats.object_bytes+(pending433_pulses?1024*sizeof(int32_t):0);
+    for(const auto bytes:stats.capacity)reserved+=bytes;
+    constexpr size_t bytes=sizeof(rflink::universal::RetainedCaptureStage);
+    if(reserved<=rflink::DetailStore::kMaxBudgetBytes &&
+       bytes<=rflink::DetailStore::kMaxBudgetBytes-reserved &&
+       heap_caps_get_free_size(MALLOC_CAP_SPIRAM)>=4*1024*1024+bytes){
+      void* mem=heap_caps_calloc(1,bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+      if(mem)universal_stage=new(mem) rflink::universal::RetainedCaptureStage();
+    }
+    if(universal_stage)ESP_LOGI("rflink.logs","Universal RX staging allocated=%lu B",
+      static_cast<unsigned long>(bytes));
+    else ESP_LOGW("rflink.logs","Universal RX staging unavailable; legacy retention continues");
+  }
+#endif
   rflink_set_detail_store_provider(detail_logs);
   // Bring up essential diagnostics before any CC1101 SPI/GDO/RMT work. The
   // HTTP server runs in separate FreeRTOS tasks, so a long/hung RF init may
