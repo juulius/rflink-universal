@@ -25,6 +25,8 @@ namespace rflink {class RadioManager;}
 void rflink_set_manager_provider(rflink::RadioManager* manager);
 
 void rflink_set_rx_worker_cycles_provider(const std::atomic<uint32_t>* counter);
+namespace rflink::universal {class MigrationTelemetry;}
+void rflink_set_universal_migration_provider(const rflink::universal::MigrationTelemetry* telemetry);
 
 namespace rflink {class Cc1101SpiBus;}
 void rflink_set_spi_stats_provider(const rflink::Cc1101SpiBus* bus);
