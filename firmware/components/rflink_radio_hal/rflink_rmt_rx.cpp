@@ -20,7 +20,7 @@ constexpr uint32_t kRequestedFilterNs=kRequestedFilterUs*1000u;
 constexpr uint32_t kIdleNs=5000000;       // v0.6.6 idle=5ms
 constexpr uint32_t kMaxHardwareFilterTicks=255u;
 static_assert(kRequestedFilterUs>0 && kResolutionHz==1000000);
-struct Completion { uint32_t symbols; uint8_t slot; };
+struct Completion { uint64_t callback_us; uint32_t symbols; uint8_t slot; };
 }
 RmtPulseRx::~RmtPulseRx(){ (void)stop(); }
 bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_event_data_t* data, void* ctx){
@@ -28,7 +28,7 @@ bool IRAM_ATTR RmtPulseRx::on_rx_done(rmt_channel_handle_t, const rmt_rx_done_ev
   if(!self || !self->done_ || !self->free_slots_ || !data)return false;
   const uint64_t callback_us=static_cast<uint64_t>(esp_timer_get_time());
   BaseType_t woke=pdFALSE;
-  const Completion event{static_cast<uint32_t>(data->num_symbols),self->active_slot_isr_};
+  const Completion event{callback_us,static_cast<uint32_t>(data->num_symbols),self->active_slot_isr_};
   uint8_t next_slot=0;
   bool queued=false;
   // Rotate only to a FREE slot: queued/worker-owned buffers are immutable.
@@ -81,6 +81,8 @@ esp_err_t RmtPulseRx::start(RadioId radio){
   if(channel_ || stats().listening)return ESP_ERR_INVALID_STATE;
   if(radio!=RadioId::rf43342 && radio!=RadioId::rf43392)return ESP_ERR_INVALID_ARG;
   radio_=radio;
+  rssi_history_.reset();capture_rssi_={};
+  {std::lock_guard<std::mutex> g(stats_mutex_);stats_.rssi_valid=false;stats_.rssi_sample_us=0;}
   const auto pin=static_cast<gpio_num_t>(kRadioPins[static_cast<unsigned>(radio_)].gdo2);
   // Keep a precise, read-only failure cause available after early boot over Wi-Fi.
   // Stage 7 is reserved for asynchronous rearm failures below.
@@ -199,6 +201,8 @@ esp_err_t RmtPulseRx::start(RadioId radio){
   return ESP_OK;
 }
 esp_err_t RmtPulseRx::stop(){
+  rssi_history_.reset();capture_rssi_={};
+  {std::lock_guard<std::mutex> g(stats_mutex_);stats_.rssi_valid=false;stats_.rssi_sample_us=0;}
   if(!channel_){release_queues();return ESP_OK;}
   { std::lock_guard<std::mutex> g(stats_mutex_); stats_.listening=false; }
   // Disable RMT before releasing ISR-owned queues or capture slots.
@@ -279,6 +283,18 @@ void RmtPulseRx::poll_once(){
   // Capture evidence is copied from the worker-owned scratch, never from
   // RMT/ISR memory. The original signed GDO2 durations are untouched here.
   // Bounded PSRAM logging happens only in the task and cannot affect rearm.
+  capture_rssi_={};
+  if(complete && n>0){
+    uint64_t duration=0;
+    for(size_t i=0;i<n;++i)duration+=copy[i]<0?-int64_t(copy[i]):int64_t(copy[i]);
+    // The callback follows the idle detector, not the last on-air edge.
+    // Approximate the earlier waveform interval; never attach a later RSSI.
+    constexpr uint64_t idle_us=kIdleNs/1000u;
+    if(event.callback_us>idle_us+duration){
+      const auto end=event.callback_us-idle_us;
+      capture_rssi_=rssi_history_.query(end-duration,end);
+    }
+  }
   if(capture_observer_ && n>0) {
     const uint8_t stage=!complete?2u:(n<2?1u:0u);
     capture_observer_(capture_context_,radio_,copy,n,
@@ -318,6 +334,16 @@ void RmtPulseRx::poll_once(){
       stats_.last_capture_outcome=3;
     }
   }
+}
+void RmtPulseRx::note_rssi_sample(uint64_t begin,uint64_t end,bool valid,uint8_t raw){
+  if(valid)rssi_history_.add(begin,end,raw);
+  std::lock_guard<std::mutex> g(stats_mutex_);
+  stats_.rssi_valid=valid;
+  if(valid){
+    ++stats_.rssi_samples;
+    stats_.rssi_sample_us=end;
+    stats_.rssi_dbm_x2=int16_t((raw>=128?int16_t(raw)-256:int16_t(raw))-148);
+  }else ++stats_.rssi_missed;
 }
 PulseStats RmtPulseRx::stats() const {
   std::lock_guard<std::mutex> g(stats_mutex_);
