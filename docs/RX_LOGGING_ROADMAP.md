@@ -6,7 +6,11 @@ This section is the current development order, approved by the project owner on 
 
 **Start here in every new development conversation.** Read AGENTS.md, V0_7_STATUS.md, this roadmap, the latest main commits and open PRs. Verify the installed firmware/Builder versions and newest measurements separately. Update this checkpoint when a PR is merged or physical acceptance changes; record the next concrete action. A merged PR or passing host test is not a hardware acceptance result.
 
-### Baseline and evidence
+### Current checkpoint — 2026-11-30 (after merges)
+
+PRs #260 and #262 are merged. All four inspected #260 workflows passed on head `20dc7595e9d11175a913127021e41fd4165a5d39`. Main now uses the fixed-slot 433 RMT A/B baseline; no new board measurements yet. Next physical action: compare ten spaced known 433 transmissions per available band with unchanged board/profile/SPI, export CSV, then expand to the full acceptance test. While awaiting board evidence, an independent Builder-only FIFO replay integrity increment adds adjacent offset comparison and bit statistics; shifted-pattern search and FIFO service optimization remain open. No active receiver changes in this increment.
+
+### Baseline and evidence (pre-merge snapshot)
 
 - Main includes PRs #246, #248, #250, #252, #254, #256 and #258; Builder source 0.6.67. PR #260 is open at this checkpoint, testing the pre-#250 fixed-slot RMT backend. Its inspected Actions runs reported action_required; do not merge on that basis alone.
 - Private diagnostic CSV and replay report from 2026-11-29 to 2026-11-30; installed Experimental build 76, approximately 27 h 43 min uptime. Last CSV event 2026-11-30 18:25:32 UTC; last replay capture 18:20:01 UTC. Only aggregate evidence is recorded here, never private CSV, identifiers or raw payloads.
@@ -32,7 +36,7 @@ This section is the current development order, approved by the project owner on 
 
 ### Next work items (small independent PRs)
 
-1. Review/finish #260; inspect required CI and any workflow approvals. Do not introduce unrelated receiver changes.
+1. **Done:** #260 merged after green CI; #262 roadmap merged. Do not introduce unrelated receiver changes.
 2. Run physical 433 A/B on identical settings; compare both radios independently. Use a known transmitter per band (e.g. 433.92 doorbell); label test timestamps and count actions, repeats and missed events. Compare latest build with build 76 and the fixed-slot baseline.
 3. Improve 868 service deadline observability and scheduling in a separate PR. Prefer measurement before tuning; evaluate threshold GPIO wakeup plus bounded polling. Verify no SPI in ISR, bounded service and exclusive manager ownership.
 4. Extend offline replay to understand fifo_stream_hex: byte-offset continuity, overlapping windows, informative shifted bit evidence, complete/incomplete and untested states. Maintain historical replay formats. No new live decoder yet.
