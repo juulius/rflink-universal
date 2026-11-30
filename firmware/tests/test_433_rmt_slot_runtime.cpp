@@ -220,6 +220,28 @@ int main(){
   emit(4,450);
   rx.poll_once();
   assert(sink.frames.back()[0]==450);
+  // RMT callback at 100000 us; two 450/550 us symbols span 2002 us
+  // before the estimated 5 ms idle detector delay.
+  fake_time_us=100000;
+  rx.note_rssi_sample(92000,92010,true,0x20); // too early
+  rx.note_rssi_sample(94000,94010,true,0xd8); // -94 dBm
+  rx.note_rssi_sample(94500,94510,true,0x10); // -66 dBm
+  rx.note_rssi_sample(94995,95005,true,0x30); // straddles estimated end
+  emit(2,450);
+  rx.note_rssi_sample(100010,100020,true,0x40); // later activity, not this capture
+  rx.note_rssi_sample(100021,100022,false,0);
+  rx.poll_once();
+  const auto rssi=rx.capture_rssi();
+  assert(rssi.samples==2 && rssi.min_dbm_x2==-188 && rssi.max_dbm_x2==-132);
+  assert(rx.stats().rssi_samples==5 && rx.stats().rssi_missed==1);
+  assert(!rx.stats().rssi_valid);
+  assert(rx.stop()==ESP_OK);
+  assert(rx.capture_rssi().samples==0 && !rx.stats().rssi_valid);
+  assert(rx.start(rflink::RadioId::rf43392)==ESP_OK);
+  fake_time_us=100000;
+  emit(2,450);
+  rx.poll_once();
+  assert(rx.capture_rssi().samples==0); // never reuse previous RX epoch
   assert(rx.stop()==ESP_OK);
   return 0;
 }
