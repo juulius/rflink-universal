@@ -714,7 +714,8 @@ void radio_rx_task(void*) {
       static rflink::FifoRawCollector collector;
       auto emit=[](const rflink::FifoRawWindow& w){
         if(!event_logs)return;
-        const auto ms=boot_uptime_ms(); // consumer time, NOT on-air time
+        const auto observed_us=static_cast<uint64_t>(esp_timer_get_time());
+        const auto ms=static_cast<uint32_t>(observed_us/1000); // consumer time, NOT on-air time
         const auto seq=event_logs->push(rflink::LogStream::signal,
           rflink::LogCode::rx868_fifo_stream_raw,ms,2,rflink::LogSeverity::info,
           static_cast<uint16_t>(w.size),0,w.epoch,w.incomplete?1:0);
@@ -725,6 +726,7 @@ void radio_rx_task(void*) {
         rflink::FifoRawMeta meta{};
         meta.offset=w.offset;meta.trigger_offset=w.trigger_offset;
         meta.epoch=w.epoch;meta.incomplete=w.incomplete;
+        meta.observed_us=observed_us;meta.configured_frequency_hz=868299900u;
         using namespace rflink::universal;
         if((universal_metadata || universal_workspace) && !pending433.active){
           // Prefer the shared metadata stage; the old FIFO lease is only
@@ -735,13 +737,13 @@ void radio_rx_task(void*) {
           if(universal_metadata){
             LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
             result=dispatch_retained_fifo(*universal_metadata,rflink::time_boot_id(),seq,
-                static_cast<uint64_t>(esp_timer_get_time()),w,sink);
+                observed_us,w,sink);
             saved=sink.saved;
           }else{
             RetainedCaptureWorkspace::FifoLease lease(*universal_workspace);
             LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
             result=dispatch_retained_fifo(lease.stage(),rflink::time_boot_id(),seq,
-                static_cast<uint64_t>(esp_timer_get_time()),w,sink);
+                observed_us,w,sink);
             saved=sink.saved;
           }
           if(universal_workspace)pending433_pulses=universal_workspace->pulses();
