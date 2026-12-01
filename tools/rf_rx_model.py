@@ -130,8 +130,28 @@ def normalize_legacy_capture(obj, meta=None, *, device_scope=None):
     out = empty_capture()
     phase = _token(cap["capture_phase"]) or "unknown"
     _identity(out, cap["radio"], cap["boot_id"], cap["sequence"], phase, device_scope)
+    # New retained records explicitly identify the event namespace. Verify
+    # every identity component against the row/envelope; never accept an
+    # arbitrary imported ID or reinterpret historical decoder sequence IDs.
+    boot_number = _uint(cap["boot_id"])
+    seq = _uint(cap["sequence"])
+    retained_phase = (cap["format"] == "signed_pulses_us" and phase == "pre_filter_rmt"
+                      or cap["format"] == "fifo_stream_hex" and phase == "fifo868_stream_window")
+    expected = (f"retained-v1:{boot_number}:{cap['radio']}:{seq}"
+                if boot_number and boot_number <= 2**32-1 and seq and retained_phase else None)
+    if (expected is not None and source.get("capture_id") == expected
+            and _uint(source.get("capture_sequence")) == seq
+            and _uint(source.get("event_sequence")) == seq
+            and _uint(source.get("boot_id")) == boot_number):
+        _reported(out, "identity", "capture_id", expected, "retained_event_identity_v1", "derived")
+        _reported(out, "identity", "capture_sequence", seq, "retained_event_sequence", "derived")
     if "frequency_hz" in source:
         _reported(out, "rf", "frequency_hz", cap["frequency_hz"])
+    configured = _uint(source.get("configured_frequency_hz"))
+    if (configured and configured <= 2**32-1 and "frequency_hz" in source
+            and abs(configured-cap["frequency_hz"]) <= 200000
+            and retained_phase):
+        _reported(out, "rf", "frequency_hz", configured, "retained_configured_receive_profile")
     fmt = cap["format"]
     pulses = fmt == "signed_pulses_us"
     clocked = fmt in ("clocked_bits_hex", "carrier_bits_hex")
@@ -178,6 +198,11 @@ def normalize_legacy_capture(obj, meta=None, *, device_scope=None):
             _reported(out, "identity", "rx_epoch", epoch, "rmt_completion_metadata")
             _reported(out, "time", "observed_at_us", observed, "rmt_completion_callback")
             _reported(out, "time", "time_basis", "rmt_completion_callback")
+    if fmt == "fifo_stream_hex" and source.get("time_basis") == "consumer_uptime":
+        observed = _uint(source.get("observed_at_us"))
+        if observed is not None and configured and configured <= 2**32-1:
+            _reported(out, "time", "observed_at_us", observed, "consumer_monotonic_clock")
+            _reported(out, "time", "time_basis", "consumer_uptime")
     utc_ms = _uint(cap.get("timestamp_utc_ms"))
     _reported(out, "time", "utc_timestamp_ms", utc_ms)
     utc = _token(cap.get("event_utc"))
