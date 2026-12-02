@@ -101,6 +101,9 @@ def _safe_rssi_quality(source):
             continue
         value, state = field.get("value"), field.get("state")
         method, reason = field.get("method"), field.get("reason")
+        if ((method is not None and not isinstance(method, str)) or
+                (reason is not None and not isinstance(reason, str))):
+            continue
         if value is None:
             if state not in ("not_measured", "not_recorded", "unavailable") or reason not in reasons:
                 continue
