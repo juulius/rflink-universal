@@ -24,13 +24,11 @@ class RetainedCaptureStage {
   // The legacy event sequence uniquely identifies one retained capture within
   // a boot. It is not a hardware callback count or RF transmission number.
   // Identity is device-local; never compare it across devices without scope.
-  bool begin(uint32_t boot,uint64_t event_sequence,uint8_t radio,
-             uint32_t frequency_hz,uint32_t epoch,uint64_t observed_us,
-             RxRawView raw) {
+  bool begin_identity(uint32_t boot,uint64_t event_sequence,uint8_t radio) {
     // Reconstruct in place, avoiding a multi-KiB temporary on the task stack.
     capture_.~RxCapture();
     new(&capture_) RxCapture{};
-    if(!boot || !event_sequence || !frequency_hz)return false;
+    if(!boot || !event_sequence || radio>=3)return false;
     const int bn=std::snprintf(boot_text_,sizeof(boot_text_),"%lu",static_cast<unsigned long>(boot));
     const auto id=retained_identity(capture_text_,sizeof(capture_text_),boot,radio,event_sequence);
     if(bn<=0 || size_t(bn)>=sizeof(boot_text_) || !id)return false;
@@ -39,6 +37,11 @@ class RetainedCaptureStage {
     capture_.identity.capture_sequence.set(event_sequence,State::derived,"retained_event_sequence");
     capture_.identity.event_sequence.set(event_sequence,State::reported,"log_store_sequence");
     capture_.identity.radio_id.set(radio,State::reported,"receiver_adapter");
+    return true;
+  }
+  bool begin(uint32_t boot,uint64_t event_sequence,uint8_t radio,
+             uint32_t frequency_hz,uint32_t epoch,uint64_t observed_us,RxRawView raw) {
+    if(!frequency_hz || !begin_identity(boot,event_sequence,radio))return false;
     capture_.identity.rx_epoch.set(epoch,State::reported,"receiver_epoch");
     capture_.rf.frequency_hz.set(frequency_hz,State::reported,"configured_receive_profile");
     capture_.time.observed_at_us.set(observed_us,State::reported,"consumer_monotonic_clock");
