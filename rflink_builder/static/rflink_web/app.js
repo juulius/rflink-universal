@@ -188,7 +188,9 @@ function renderStatus(s){
       ' · SPI '+(s.cc1101_spi_healthy?.[i]===true?'healthy':'unavailable')+
       ' · PARTNUM '+hexByte(s.cc1101_partnum?.[i])+
       ' · VERSION '+hexByte(s.cc1101_version?.[i])+
-      ' · boot readback '+(s.cc1101_boot_readback_verified?.[i]===true?'passed':'not verified');
+      ' · boot readback '+(s.cc1101_boot_readback_verified?.[i]===true?'passed':'not verified')+
+      (s.rx_rssi?.[i]?' · Channel RSSI '+(Number.isFinite(s.rx_rssi[i].rssi_last_dbm)?
+        s.rx_rssi[i].rssi_last_dbm.toFixed(1)+' dBm (nominal)':'unavailable'):'');
   }
   $('info-ip').textContent=s.ipv4||'Not assigned';
   $('info-wifi').textContent=connected?'Connected':'Not connected';
@@ -733,6 +735,18 @@ function carrierContextText(c){
     (c.carrier_samples?' · observed activity IDs '+c.first_burst+'–'+c.last_burst:'')+
     '\nSamples are sparse and window timing is estimated; not proof of a frame or absence of RF.';
 }
+function captureRssiText(q){
+  if(!q)return '';
+  const count=q.rssi_sample_count?.value;
+  const last=q.rssi_last_dbm?.value;
+  if(!Number.isFinite(last)||!Number.isFinite(count)||count<=0)
+    return '\nCapture RSSI unavailable ('+String(q.rssi_last_dbm?.reason||'no associated sample')+').';
+  const lo=q.rssi_min_dbm?.value,hi=q.rssi_max_dbm?.value,mean=q.rssi_mean_dbm?.value;
+  return '\nCapture RSSI ≈ '+last.toFixed(1)+' dBm'+
+    (Number.isFinite(lo)&&Number.isFinite(hi)?' · range '+lo.toFixed(1)+' to '+hi.toFixed(1)+' dBm':'')+
+    (Number.isFinite(mean)?' · mean '+mean.toFixed(1)+' dBm':'')+
+    ' · '+count+' associated samples (nominal, estimated association)';
+}
 async function populateRawCapture(node){
   const radio=Number(node.dataset.rawRadio),seq=Number(node.dataset.rawSeq);
   if(!Number.isSafeInteger(radio)||radio<0||radio>2||
@@ -799,6 +813,7 @@ async function populateRawCapture(node){
         '\nRSSI / LQI / frequency offset unavailable for this capture')+
       '\nBytes are unverified RF input; CRC is disabled and packet length is not protocol proof.';
   }else node.textContent='Raw capture format not recognized on this firmware.';
+  node.textContent+=captureRssiText(frame.rx_quality);
 }
 // System/Web/TX use the same on-demand detail mechanism without fetching RF
 // contents, HTTP bodies, secrets or a complete log history.
