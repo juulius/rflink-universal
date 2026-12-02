@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "367a2f9a6f1d",
+  "source_fingerprint": "c7ff5c25edfd",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -177,7 +177,7 @@
     {
       "path": "components/rflink_radio_hal/include/rflink_fifo_stream_rx.hpp",
       "bytes": 1810,
-      "sha256": "927596f74379f9630f62c5eaedeb4d3baea625e21f7518b4709189019fbb1cdb"
+      "sha256": "b423803369beb348cf63e268ce613c2d865aefe81d9c9ff7ba79ece4e717284d"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_native_boot_guard.hpp",
@@ -256,8 +256,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rx_rssi.hpp",
-      "bytes": 3906,
-      "sha256": "eff942be598d1002736ca9fee996a6bb73f415598b7cee52df329c61d28368bc"
+      "bytes": 4217,
+      "sha256": "17fbd2d7777626302a3bcbf71ada4d24cca616c5b447caa4eb266dd358f98ba8"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rx_sink.hpp",
@@ -326,8 +326,8 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_fifo_stream_rx.cpp",
-      "bytes": 6298,
-      "sha256": "2de72365d90a5779217b1943742b59ddd2581f1075d1f5bffca26dfb6a2223dd"
+      "bytes": 6489,
+      "sha256": "3a107a0bceb53b9e2bd06112310513321d1611e538e14b76ffb78ad2320adc79"
     },
     {
       "path": "components/rflink_radio_hal/rflink_native_boot_guard.cpp",
@@ -416,8 +416,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 62860,
-      "sha256": "6721b55707e3b3b107ecae3fe8a3c6aad23a83d8f15d3220eafb3bd5323d2514"
+      "bytes": 62826,
+      "sha256": "ad75f5fb1af4ae1f556c60987c94b5d1cc11883a933f122188d19fdc9cf8e7ba"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -586,8 +586,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 150170,
-      "sha256": "3ae7421280d3e8dcd2520802a69474d891f283afacc2e25eb5a652f84e01b4c3"
+      "bytes": 150325,
+      "sha256": "49e165302adaa64f3adbbc1301c3cf4e3ccc978e1aec47899b20b69545581d70"
     },
     {
       "path": "main/rflink_web_ota.hpp",
