@@ -286,6 +286,24 @@ static NativeOtaLayout inspect_ota_layout() {
   return layout;
 }
 // Share the same exact status snapshot between the API and CSV export.
+// A current channel sample is not RSSI associated with a retained signal.
+static std::string rssi_status_json(unsigned radio,bool supported,
+    bool listening,uint32_t epoch,const rflink::RssiStatus& sample,uint64_t now){
+  const bool fresh=supported && listening && sample.valid && sample.epoch==epoch &&
+    now>=sample.last_us && now-sample.last_us<=100000;
+  const auto counter=[supported](uint64_t value){return supported?std::to_string(value):std::string("null");};
+  return "{\"radio_id\":"+std::to_string(radio)+
+    ",\"scope\":\"boot\",\"rssi_last_dbm\":"+
+    (fresh?std::to_string(sample.last_x2/2.0):std::string("null"))+
+    ",\"state\":\""+(fresh?"estimated":!supported?"not_supported":!listening?"unavailable":
+      sample.valid?"stale":"not_measured")+"\""+
+    ",\"sample_count\":"+counter(sample.samples)+
+    ",\"read_attempt_failures\":"+counter(sample.missed)+
+    ",\"last_sample_us\":"+(supported && sample.samples?std::to_string(sample.last_us):std::string("null"))+
+    ",\"max_read_us\":"+counter(sample.max_read_us)+
+    ",\"sample_min_interval_us\":"+(supported?std::to_string(rflink::RssiHistory::kIntervalUs):std::string("null"))+
+    ",\"method\":\"cc1101_register_nominal\"}";
+}
 static std::string status_snapshot_json(){
   const esp_app_desc_t* app=esp_app_get_description();
   const std::string raw_version=app->version;
@@ -575,6 +593,14 @@ static std::string status_snapshot_json(){
       std::to_string(dc.acurite_609txc_messages)+
       ",\"fineoffset_wh2\":"+
       std::to_string(dc.fineoffset_wh2_messages)+"}";
+    const auto sample_now=static_cast<uint64_t>(esp_timer_get_time());
+    snapshot+=",\"rx_rssi\":["+
+      rssi_status_json(0,radio_ready && ook_stats_a,a.listening,a.rx_epoch,
+        radio_ready && ook_stats_a?ook_stats_a->rssi_status():rflink::RssiStatus{},sample_now)+","+
+      rssi_status_json(1,radio_ready && ook_stats_b,b.listening,b.rx_epoch,
+        radio_ready && ook_stats_b?ook_stats_b->rssi_status():rflink::RssiStatus{},sample_now)+","+
+      rssi_status_json(2,radio_ready && fifo_stream_provider,stream_rx.listening,stream_rx.epoch,
+        radio_ready && fifo_stream_provider?fifo_stream_provider->rssi_status():rflink::RssiStatus{},sample_now)+"]";
     snapshot+=",\"rx_capture_export_v2\":true";
     snapshot+=",\"rx_migration\":";
     snapshot+=radio_ready && migration_provider
@@ -838,6 +864,16 @@ static std::string carrier_context_json(const rflink::DetailSnapshot& detail,
 }
 
 // Callback time is a completion observation, not a measured on-air boundary.
+static std::string retained_rssi_json(const rflink::RssiEvidence& e){
+  rflink::universal::RxQuality quality;
+  rflink::universal::project_rssi(quality,e);
+  std::string out;
+  const auto append=[](void* context,rflink::universal::Text part)->bool{
+    static_cast<std::string*>(context)->append(part.data(),part.size());return true;
+  };
+  if(!rflink::universal::serialize_quality_json(quality,append,&out))return {};
+  return ",\"rx_quality\":"+out;
+}
 static std::string rmt_capture_meta_json(const rflink::DetailSnapshot& d,const rflink::RfDetailMeta& meta){
   const size_t offset=sizeof(meta)+size_t(meta.count)*sizeof(int32_t);
   if(d.format!=rflink::DetailFormat::pulses || d.size!=offset+sizeof(rflink::RmtRawMeta))
@@ -847,7 +883,7 @@ static std::string rmt_capture_meta_json(const rflink::DetailSnapshot& d,const r
   return std::string("\"rx_epoch\":")+std::to_string(m.epoch)+
     ",\"observed_at_us\":"+std::to_string(m.completion_us)+
     ",\"callback_sequence\":"+std::to_string(m.callback_sequence)+
-    ",\"time_basis\":\"rmt_completion_callback\",\"configured_frequency_hz\":"+std::to_string(meta.frequency_hz);
+    ",\"time_basis\":\"rmt_completion_callback\",\"configured_frequency_hz\":"+std::to_string(meta.frequency_hz)+retained_rssi_json(m.rssi);
 }
 // Use the same retained-event ID as the live capture stage. Legacy decoder
 // sequence IDs belong to a different namespace and must not enter this path.
@@ -868,7 +904,7 @@ static std::string fifo_stream_meta_json(const rflink::DetailSnapshot& d,const r
     ",\"incomplete\":"+(m.incomplete?"true":"false")+
     ",\"time_basis\":\"consumer_uptime\",\"rx_epoch\":"+std::to_string(m.epoch)+
     ",\"callback_sequence\":null,\"observed_at_us\":"+(m.configured_frequency_hz?std::to_string(m.observed_us):std::string("null"))+
-    ",\"configured_frequency_hz\":"+(m.configured_frequency_hz?std::to_string(m.configured_frequency_hz):std::string("null"));
+    ",\"configured_frequency_hz\":"+(m.configured_frequency_hz?std::to_string(m.configured_frequency_hz):std::string("null"))+retained_rssi_json(m.rssi);
 }
 // Export-only PSRAM workspace. No retained JSON or duplicate RX buffer.
 struct CaptureWorkspaceDeleter {
