@@ -22,6 +22,8 @@
 #include "rflink_log_store.hpp"
 #include "rflink_log_details.hpp"
 #include "rflink_retained_identity.hpp"
+#include "rflink_retained_export.hpp"
+#include <memory>
 #include "rflink_signal_observation.hpp"
 #include "rflink_rx_carrier_history.hpp"
 #include "rflink_native_ui_assets.hpp"
@@ -867,12 +869,73 @@ static std::string fifo_stream_meta_json(const rflink::DetailSnapshot& d,const r
     ",\"callback_sequence\":null,\"observed_at_us\":"+(m.configured_frequency_hz?std::to_string(m.observed_us):std::string("null"))+
     ",\"configured_frequency_hz\":"+(m.configured_frequency_hz?std::to_string(m.configured_frequency_hz):std::string("null"));
 }
+// Export-only PSRAM workspace. No retained JSON or duplicate RX buffer.
+struct CaptureWorkspaceDeleter {
+  void operator()(rflink::universal::RetainedExportWorkspace* p)const{
+    if(p){p->~RetainedExportWorkspace();heap_caps_free(p);}
+  }
+};
+using CaptureWorkspacePtr=std::unique_ptr<rflink::universal::RetainedExportWorkspace,CaptureWorkspaceDeleter>;
+static CaptureWorkspacePtr make_capture_workspace(){
+  using W=rflink::universal::RetainedExportWorkspace;
+  void* memory=heap_caps_calloc(1,sizeof(W),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+  return CaptureWorkspacePtr(memory?new(memory) W():nullptr);
+}
+// Coalesce small serializer fragments into HTTP chunks. CSV quoting is applied
+// on the fly, so neither the complete JSON nor an escaped duplicate is held.
+class CaptureChunkWriter {
+  httpd_req_t* req_;
+  char buffer_[1024]{};
+  size_t used_=0;
+ public:
+  bool csv_quotes=false;
+  explicit CaptureChunkWriter(httpd_req_t* req):req_(req){}
+  bool flush(){
+    if(!used_)return true;
+    if(httpd_resp_send_chunk(req_,buffer_,used_)!=ESP_OK)return false;
+    used_=0;return true;
+  }
+  bool one(char c){
+    if(used_==sizeof(buffer_) && !flush())return false;
+    buffer_[used_++]=c;return true;
+  }
+  bool append(rflink::universal::Text s){
+    for(char c:s){
+      if(csv_quotes && c=='"' && !one('"'))return false;
+      if(!one(c))return false;
+    }
+    return true;
+  }
+  static bool callback(void* ctx,rflink::universal::Text s){
+    return static_cast<CaptureChunkWriter*>(ctx)->append(s);
+  }
+};
+static esp_err_t universal_raw_capture_get(httpd_req_t* req,uint8_t radio,uint64_t sequence){
+  rflink::LogQuery q{};q.radio=radio;q.include_noise=true;
+  rflink::LogRecord event{};
+  if(!log_provider || log_provider->page_after(&event,1,sequence-1,sequence,q)!=1 ||
+     event.sequence!=sequence || !rflink::universal::is_retained_capture_event(event))
+    return send_api_error(req,HTTPD_404_NOT_FOUND,"Retained capture event unavailable");
+  auto workspace=make_capture_workspace();
+  if(!workspace)return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"No PSRAM for universal capture export");
+  if(!workspace->project(rflink::time_boot_id(),event,detail_provider,
+                          rflink::time_event_epoch_ms(event.uptime_ms)))
+    return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"Universal capture identity unavailable");
+  httpd_resp_set_type(req,"application/json");
+  httpd_resp_set_hdr(req,"Cache-Control","no-store");
+  CaptureChunkWriter writer(req);
+  if(!workspace->write(&CaptureChunkWriter::callback,&writer) || !writer.flush())return ESP_FAIL;
+  return httpd_resp_send_chunk(req,nullptr,0);
+}
 static esp_err_t raw_capture_get(httpd_req_t* req) {
   uint64_t radio=UINT64_MAX,sequence=0;
   if(!log_u64_param(req,"radio",&radio) ||
      !log_u64_param(req,"seq",&sequence) ||
      radio>=3 || sequence==0 || sequence>UINT32_MAX)
     return send_api_error(req,HTTPD_400_BAD_REQUEST,"Expected radio 0..2 and valid RX event seq");
+  uint64_t schema=0;
+  if(log_u64_param(req,"rx_schema",&schema) && schema==2)
+    return universal_raw_capture_get(req,static_cast<uint8_t>(radio),sequence);
   uint64_t pre_filter=0,sync=0;
   const bool requested_sync=log_u64_param(req,"sync",&sync) && sync==1;
   if(requested_sync && radio!=2)
@@ -1169,6 +1232,24 @@ static esp_err_t emit_diagnostic_csv_row(httpd_req_t* req,
   line.push_back('\n');
   return httpd_resp_send_chunk(req,line.data(),line.size());
 }
+static esp_err_t emit_universal_csv_row(httpd_req_t* req,const CsvDiagnosticRow& fields,
+    const rflink::universal::RetainedExportWorkspace& workspace){
+  CaptureChunkWriter writer(req);
+  for(size_t i=0;i<fields.size();++i){
+    if(i && !writer.append(","))return ESP_FAIL;
+    if(i!=22){
+      const auto escaped=csv_escape_field(fields[i]);
+      if(!writer.append(escaped))return ESP_FAIL;
+    }else{
+      if(!writer.append("\""))return ESP_FAIL;
+      writer.csv_quotes=true;
+      if(!workspace.write(&CaptureChunkWriter::callback,&writer))return ESP_FAIL;
+      writer.csv_quotes=false;
+      if(!writer.append("\""))return ESP_FAIL;
+    }
+  }
+  return writer.append("\n") && writer.flush()?ESP_OK:ESP_FAIL;
+}
 static bool export_copy_detail(const rflink::LogRecord& e,
                                rflink::DetailSnapshot* snapshot,
                                std::string* state,std::string* format,
@@ -1365,8 +1446,10 @@ static esp_err_t emit_full_csv_sync868_blocks(
 #endif
 
 static std::atomic<bool> csv_export_sync868{false};
+static std::atomic<bool> csv_export_universal{false};
 static esp_err_t logs_csv_get(httpd_req_t* req){
   const bool include_sync868=csv_export_sync868.load(std::memory_order_acquire);
+  const bool universal_mode=csv_export_universal.load(std::memory_order_acquire);
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
   SyncBenchExportLease sync_lease{nullptr};
   rflink::SyncBitEvidenceStats raw_capture{};
@@ -1385,6 +1468,9 @@ static esp_err_t logs_csv_get(httpd_req_t* req){
     return send_api_error(req,HTTPD_404_NOT_FOUND,
                           "868 synchronous capture unavailable");
 #endif
+  auto workspace=universal_mode?make_capture_workspace():CaptureWorkspacePtr{};
+  if(universal_mode && !workspace)
+    return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"No PSRAM for universal CSV workspace");
   // An event-count estimate is available before streaming, unlike the final
   // byte length. Retention may change during export, so it is not exact.
   const auto usage=log_provider?log_provider->stats():rflink::LogStats{};
@@ -1410,6 +1496,8 @@ static esp_err_t logs_csv_get(httpd_req_t* req){
       "\"retention\":\"volatile_snapshot_non_atomic\","
       "\"rf_data\":\"retained_details_plus_authorized_frozen_868_bits\","
       "\"secrets\":\"excluded\"}")!=ESP_OK)return ESP_FAIL;
+  if(universal_mode && emit_diagnostic_csv_context(req,"rx_capture_schema",
+      "{\"schema\":\"rflink-rx-capture-v2\",\"scope\":\"retained_ook_and_streaming_fifo_events\",\"legacy_other_events\":true}")!=ESP_OK)return ESP_FAIL;
   if(emit_diagnostic_csv_context(req,"device_status",
                                  status_snapshot_json())!=ESP_OK)return ESP_FAIL;
   if(emit_diagnostic_csv_context(req,"log_buffer_usage",
@@ -1447,7 +1535,7 @@ static esp_err_t logs_csv_get(httpd_req_t* req){
 #endif
   if(!log_provider && !include_sync868)
     return httpd_resp_send_chunk(req,nullptr,0);
-  auto* detail=static_cast<rflink::DetailSnapshot*>(
+  auto* detail=workspace?&workspace->snapshot:static_cast<rflink::DetailSnapshot*>(
     heap_caps_calloc(1,sizeof(rflink::DetailSnapshot),
                      MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
   if(!detail && detail_provider && detail_provider->ready()){
@@ -1497,6 +1585,16 @@ static esp_err_t logs_csv_get(httpd_req_t* req){
       if(e.radio<2 && (e.flags&rflink::kUnified433Capture))
         row[23]="{\"decoder_input_count\":"+std::to_string(e.rx_decoder_count)+
                 ",\"rmt_symbols\":"+std::to_string(e.profile)+"}";
+      if(workspace && rflink::universal::is_retained_capture_event(e)){
+        if(!workspace->project(rflink::time_boot_id(),e,detail_provider,
+                               rflink::time_event_epoch_ms(e.uptime_ms)))return ESP_FAIL;
+        const auto* reason=workspace->info.reason.value();
+        row[20]=reason?std::string(*reason):"retained";
+        row[21]="rflink-rx-capture-v2";
+        if(emit_universal_csv_row(req,row,*workspace)!=ESP_OK)return ESP_FAIL;
+        ++exported;
+        continue;
+      }
       if(e.code==56){
         const int peak=e.profile<32768?int(e.profile):int(e.profile)-65536;
         row[23]="{\"schema\":\"rflink-carrier-period-v1\",\"activity_id\":"+std::to_string(e.correlation_id)+
@@ -1513,14 +1611,14 @@ static esp_err_t logs_csv_get(httpd_req_t* req){
         (void)export_copy_detail(e,detail,&row[20],&row[21],&row[22]);
       }else row[20]="detail_snapshot_unavailable";
       if(emit_diagnostic_csv_row(req,row)!=ESP_OK){
-        if(detail)heap_caps_free(detail);
+        if(detail && !workspace)heap_caps_free(detail);
         return ESP_FAIL;
       }
       ++exported;
     }
     after=records[count-1].sequence;
   }
-  if(detail)heap_caps_free(detail);
+  if(detail && !workspace)heap_caps_free(detail);
   // The final retained entry may also have been overwritten during export.
   if(last_exported_sequence<snapshot_end)lost=true;
 #if defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH
@@ -1580,6 +1678,8 @@ static esp_err_t logs_csv_async_get(httpd_req_t* req){
                  "{\"error\":\"Another diagnostics export is already running\"}");
   }
   csv_export_sync868.store(include_sync868,std::memory_order_release);
+  uint64_t rx_schema=0;
+  csv_export_universal.store(log_u64_param(req,"rx_schema",&rx_schema) && rx_schema==2,std::memory_order_release);
   httpd_req_t* copy=nullptr;
   const esp_err_t started=httpd_req_async_handler_begin(req,&copy);
   if(started!=ESP_OK){
