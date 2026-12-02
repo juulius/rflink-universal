@@ -1,6 +1,7 @@
 #include "rflink_ook_rx.hpp"
 #include "rflink_rf_profiles.hpp"
 #include "esp_log.h"
+#include "esp_timer.h"
 namespace rflink {
 namespace {
 constexpr uint8_t kSidle=0x36;
@@ -38,6 +39,8 @@ esp_err_t OokPulseReceiver::start(const RfProfile& p) {
   if(!operation_lock_)return fail(OokStartStage::lock,ESP_ERR_NO_MEM);
   xSemaphoreTake(operation_lock_,portMAX_DELAY);
   SemRelease guard{operation_lock_};
+  rssi_.reset();
+  {std::lock_guard<std::mutex> lock(diag_mutex_);rssi_status_=rssi_.status();}
   if ((radio_!=RadioId::rf43342 && radio_!=RadioId::rf43392) ||
       p.rx_transport!=RxTransport::gdo_rmt ||
       !profile_compatible_with_radio(p,radio_) || !profile_has_registers(p))
@@ -99,6 +102,8 @@ esp_err_t OokPulseReceiver::stop(){
   if(!operation_lock_)return ESP_ERR_INVALID_STATE;
   xSemaphoreTake(operation_lock_,portMAX_DELAY);
   SemRelease guard{operation_lock_};
+  rssi_.reset();
+  {std::lock_guard<std::mutex> lock(diag_mutex_);rssi_status_=rssi_.status();}
   auto capture_error=capture_.stop();
   auto radio_error=bus_.strobe(radio_,kSidle);
   return capture_error!=ESP_OK?capture_error:radio_error;
@@ -107,5 +112,16 @@ void OokPulseReceiver::poll_once(){
   if(!operation_lock_ || xSemaphoreTake(operation_lock_,0)!=pdTRUE)return;
   SemRelease guard{operation_lock_};
   capture_.poll_once();
+  const auto before=capture_.stats();
+  const auto begin=static_cast<uint64_t>(esp_timer_get_time());
+  if(before.listening && rssi_.due(begin,before.rx_epoch)){
+    uint8_t raw=0;
+    const bool ok=bus_.try_read_rssi(radio_,&raw)==ESP_OK;
+    const auto end=static_cast<uint64_t>(esp_timer_get_time());
+    const auto after=capture_.stats();
+    rssi_.record(begin,end,before.rx_epoch,0,ok && after.listening &&
+      after.rx_epoch==before.rx_epoch,raw);
+  }
+  {std::lock_guard<std::mutex> lock(diag_mutex_);rssi_status_=rssi_.status();}
 }
 } // namespace rflink
