@@ -14,8 +14,9 @@ namespace universal {
 
 class RetainedCaptureStage {
   RxCapture capture_{};
-  char boot_text_[16]{};
-  char capture_text_[64]{};
+  // Maximum ID: retained-v1: + uint32 boot + ':' + radio 0..2 + ':'
+  // + uint64 event + NUL = 46 bytes. The boot text borrows the same buffer.
+  char capture_text_[48]{};
  public:
   RetainedCaptureStage()=default;
   RetainedCaptureStage(const RetainedCaptureStage&)=delete;
@@ -29,10 +30,13 @@ class RetainedCaptureStage {
     capture_.~RxCapture();
     new(&capture_) RxCapture{};
     if(!boot || !event_sequence || radio>=3)return false;
-    const int bn=std::snprintf(boot_text_,sizeof(boot_text_),"%lu",static_cast<unsigned long>(boot));
     const auto id=retained_identity(capture_text_,sizeof(capture_text_),boot,radio,event_sequence);
-    if(bn<=0 || size_t(bn)>=sizeof(boot_text_) || !id)return false;
-    capture_.identity.boot_id.set(Text(boot_text_,size_t(bn)),State::reported,"persistent_boot_sequence");
+    if(!id)return false;
+    const Text identity(capture_text_,id);
+    constexpr size_t prefix=sizeof("retained-v1:")-1;
+    const size_t separator=identity.find(':',prefix);
+    if(separator==Text::npos || separator<=prefix)return false;
+    capture_.identity.boot_id.set(identity.substr(prefix,separator-prefix),State::reported,"persistent_boot_sequence");
     capture_.identity.capture_id.set(Text(capture_text_,id),State::derived,"retained_event_identity_v1");
     capture_.identity.capture_sequence.set(event_sequence,State::derived,"retained_event_sequence");
     capture_.identity.event_sequence.set(event_sequence,State::reported,"log_store_sequence");
