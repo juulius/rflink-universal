@@ -34,7 +34,8 @@
         "rx_epoch",
         "profile_id",
         "profile_revision",
-        "correlation_id"
+        "correlation_id",
+        "callback_sequence"
       ],
       "properties": {
         "capture_id": {
@@ -875,6 +876,99 @@
           ]
         },
         "correlation_id": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "unit",
+            "state",
+            "method",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unit": {
+              "const": null
+            },
+            "state": {
+              "enum": [
+                "measured",
+                "estimated",
+                "not_measured",
+                "not_supported",
+                "unavailable",
+                "stale",
+                "invalid",
+                "not_applicable",
+                "reported",
+                "derived",
+                "not_recorded"
+              ]
+            },
+            "method": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "measured",
+                      "estimated",
+                      "reported",
+                      "derived"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "method": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "callback_sequence": {
           "type": "object",
           "additionalProperties": false,
           "required": [
