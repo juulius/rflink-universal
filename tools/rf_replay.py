@@ -62,10 +62,75 @@ def _integer(value, name, minimum=None, maximum=None):
     return out
 
 
+def _canonical_value(obj, group, name):
+    section = obj.get(group)
+    field = section.get(name) if isinstance(section, dict) else None
+    if not isinstance(field, dict) or "value" not in field:
+        raise ReplayError("universal capture field missing: " + group + "." + name)
+    value = field["value"]
+    if value is not None and field.get("state") not in ("measured", "estimated", "reported", "derived"):
+        raise ReplayError("universal field value has invalid availability")
+    if value is None and field.get("state") in ("measured", "estimated", "reported", "derived"):
+        raise ReplayError("universal field claims unavailable measurement")
+    return value
+
+
+def _canonical_replay_input(obj, meta):
+    """Compatibility at the offline analysis boundary; no new RF interpretation."""
+    v = lambda group, name: _canonical_value(obj, group, name)
+    radio = _integer(v("identity", "radio_id"), "radio", 0, 2)
+    boot = _integer(v("identity", "boot_id"), "boot", 1, 2**32-1)
+    seq = _integer(v("identity", "event_sequence"), "sequence", 1, 2**64-1)
+    ident = f"retained-v1:{boot}:{radio}:{seq}"
+    if v("identity", "capture_id") != ident or v("identity", "capture_sequence") != seq:
+        raise ReplayError("universal retained identity mismatch")
+    for field, expected in (("radio", radio), ("boot_id", boot), ("sequence", seq)):
+        if meta.get(field) not in (None, "") and _integer(meta[field], field) != expected:
+            raise ReplayError("universal capture disagrees with event row")
+    if v("retention", "raw_state") != "retained":
+        raise ReplayError("universal retained RAW unavailable")
+    kind = v("raw", "evidence_kind")
+    data = v("raw", "data")
+    frequency = _integer(v("rf", "frequency_hz"), "frequency_hz", 1)
+    phase = v("raw", "capture_phase")
+    old = dict(radio=radio, boot_id=str(boot), sequence=seq,
+               frequency_hz=frequency, count=v("raw", "count"),
+               timestamp_utc_ms=v("time", "utc_timestamp_ms"))
+    if kind == "signed_pulses_us" and phase == "pre_filter_rmt":
+        if v("raw", "count_unit") != "pulses":
+            raise ReplayError("universal pulse unit mismatch")
+        old.update(format="signed_pulses_us", capture_phase=phase, pulses_us=data)
+        # A callback time is not the CSV event's uptime.
+    elif kind == "fifo_bytes" and phase == "carrier_associated_window":
+        state = v("integrity", "capture_state")
+        if (state not in ("complete_window", "incomplete") or
+                v("raw", "count_unit") != "bytes" or
+                v("raw", "source_offset_unit") != "bytes" or
+                v("raw", "trigger_offset_unit") != "bytes" or
+                v("raw", "bit_count") != _integer(old["count"], "count", 1, 384)*8):
+            raise ReplayError("invalid universal FIFO coordinates or count")
+        old.update(format="fifo_stream_hex", capture_phase="fifo868_stream_window",
+                   hex=data, stream_epoch=v("identity", "rx_epoch"),
+                   stream_offset=v("raw", "source_offset"),
+                   trigger_offset=v("raw", "trigger_offset"), incomplete=state=="incomplete")
+    else:
+        raise ReplayError("unsupported universal retained evidence kind")
+    # Keep a canonical event ID privately; compact analysis retains an opaque
+    # hash, not the device-local ID or original waveform.
+    converted = _parse_capture(old, meta)
+    converted["retained_capture_id"] = ident
+    token = json.dumps([ident, converted.get("pulses_us", converted.get("hex"))],
+                       separators=(",", ":"))
+    converted["capture_id"] = hashlib.sha256(token.encode("utf-8")).hexdigest()[:20]
+    return converted
+
+
 def _parse_capture(obj, meta=None):
     if not isinstance(obj, dict):
         raise ReplayError("capture must be a JSON object")
     meta = meta or {}
+    if obj.get("schema") == "rflink-rx-capture-v2":
+        return _canonical_replay_input(obj, meta)
     # Log Viewer exports an envelope; the raw object contains the waveform.
     if obj.get("schema") == "rflink-rf-capture-v1":
         if not isinstance(obj.get("capture"), dict):
@@ -213,6 +278,11 @@ def load_captures(path: Path):
             counters["capture_limit_reached"] += 1
             return
         try:
+            if isinstance(raw, dict) and raw.get("schema") == "rflink-rx-capture-v2":
+                state = _canonical_value(raw, "retention", "raw_state")
+                if state in ("unavailable", "invalid") and _canonical_value(raw, "raw", "data") is None:
+                    counters["missing_or_expired_rf_details"] += 1
+                    return
             captures.append(_parse_capture(raw, meta))
         except ReplayError as error:
             counters["invalid_captures"] += 1
@@ -231,12 +301,12 @@ def load_captures(path: Path):
                         continue
                     counters["event_rows"] += 1
                     if row.get("detail_state") != "retained" or not row.get("detail_json"):
-                        if row.get("code") in ("1", "2", "3", "4", "5", "6", "7", "8", "46", "55", "57"):
+                        if row.get("code") in ("1", "2", "3", "4", "5", "6", "7", "8", "46", "55", "57", "58"):
                             counters["missing_or_expired_rf_details"] += 1
                         else:
                             counters["events_without_rf_details"] += 1
                         continue
-                    if row.get("detail_type") not in ("fifo_bytes_hex", "signed_pulses_us", "clocked_bits_hex", "carrier_bits_hex", "fifo_stream_hex"):
+                    if row.get("detail_type") not in ("fifo_bytes_hex", "signed_pulses_us", "clocked_bits_hex", "carrier_bits_hex", "fifo_stream_hex", "rflink-rx-capture-v2"):
                         counters["non_rf_details"] += 1
                         continue
                     try:
