@@ -97,14 +97,14 @@ class LegacyFifoDetailSink final:public RxCaptureSink {
 
 inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
     uint32_t boot,uint64_t event_sequence,uint64_t observed_us,
-    const FifoRawWindow& w,RxCaptureSink& sink) {
+    const FifoRawWindow& w,RxCaptureSink& sink,const RssiEvidence& rssi={}) {
   // Avoid reading beyond the collector's owned byte array if it is corrupt.
   const auto raw=w.size<=w.bytes.size()
     ?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{};
   if(!stage.begin(boot,event_sequence,2,868299900u,w.epoch,observed_us,raw))
     return CaptureCheck::missing_identity;
   auto& c=stage.staging();
-  project_rssi(c.quality,w.rssi);
+  project_rssi(c.quality,rssi);
   c.rf.transport.set("streaming_fifo",State::reported,"receiver_adapter");
   c.rf.modulation.set("fsk2",State::reported,"configured_receive_profile");
   c.raw_metadata.original_format.set("fifo_stream_hex",State::reported,"legacy_detail_format");
