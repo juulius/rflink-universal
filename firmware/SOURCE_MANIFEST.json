@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "b55008eba896",
+  "source_fingerprint": "51bd0819c148",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -291,8 +291,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_universal_rx.hpp",
-      "bytes": 9855,
-      "sha256": "0a8f6ae815a355dc6ee8bafcb166ba4b0cd6dff1effeae2073d08ac5dbb5c54a"
+      "bytes": 9892,
+      "sha256": "763116202c735ace0fb38773413d204312f84ab3b92db4574c6ff3c10317d5ae"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_universal_rx_finalize.hpp",
@@ -301,8 +301,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_universal_rx_json.hpp",
-      "bytes": 23255,
-      "sha256": "2a2ac54da5225cbe9b8cd714234fee97a3de9c724bad2945ed370cf3e741c04c"
+      "bytes": 24227,
+      "sha256": "bc59ccfb9062b358379654926f322ff5c0754322832df06ae13d81aadf1ae5ff"
     },
     {
       "path": "components/rflink_radio_hal/rflink_cc1101_spi.cpp",
@@ -500,6 +500,11 @@
       "sha256": "1003db0229ed39d72713166e71d00aefade404aa9514efe1ba0538e267b34073"
     },
     {
+      "path": "main/rflink_retained_export.hpp",
+      "bytes": 7434,
+      "sha256": "adca6c2aec074325a71eb26e652ad1043670ddc9df2227dc63b1b5cfc645f4e8"
+    },
+    {
       "path": "main/rflink_retained_identity.hpp",
       "bytes": 743,
       "sha256": "94a61c4bfa55403500e7a5cc9264b8e97b68ef0e17db43d5f979cc49be2d62f3"
@@ -556,8 +561,8 @@
     },
     {
       "path": "main/rflink_universal_rx_bridge.hpp",
-      "bytes": 9991,
-      "sha256": "10b2c6f2707c6f85a08ab344285b93d7ec7b70e5c8932d94c682e66434a46798"
+      "bytes": 10309,
+      "sha256": "03afc884686c11d04f3b71f8d979f0fd61ac8e9ccae4d122afb520827a3f974b"
     },
     {
       "path": "main/rflink_universal_rx_budget.hpp",
@@ -571,8 +576,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 142758,
-      "sha256": "863d52dc8d31624d3c9f3d5a6ca84a3dd028b75d1c4ce93a1555a79e95fa1ff6"
+      "bytes": 147776,
+      "sha256": "a60afc846aef92921dfecb63c511631449b8a5bddda82c6e8e751e1f4eca5ab6"
     },
     {
       "path": "main/rflink_web_ota.hpp",
@@ -586,13 +591,13 @@
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 98794,
-      "sha256": "59b938e18363d213f5d945f384cefe6f5a085038e3211eb34b4d2e16bd2bd3ee"
+      "bytes": 99212,
+      "sha256": "91fee4781f1b22e550d4b63a5a5174a6243f4a944a2a3ce12fc828ecfcbce335"
     },
     {
       "path": "main/webui/index.html",
-      "bytes": 26937,
-      "sha256": "73593253bc4bb6959b12eea5a6eabd272d79898848c07a161721ba8d5382c675"
+      "bytes": 27078,
+      "sha256": "f520054479fc78c517518871d1edb9744e26eb806800bf4a470999863d54e918"
     },
     {
       "path": "partitions.csv",
