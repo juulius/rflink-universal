@@ -79,8 +79,9 @@ jobs:
               owner, repo, workflow_id: run.workflow_id, branch: run.head_branch,
               head_sha: run.head_sha, per_page: 100
             });
-            if (currentRuns.some(r => r.run_number > run.run_number ||
-                (r.run_number === run.run_number && r.run_attempt > run.run_attempt))) {
+            if (currentRuns.some(r => ["success", "failure", "timed_out"].includes(r.conclusion) &&
+                (r.run_number > run.run_number ||
+                 (r.run_number === run.run_number && r.run_attempt > run.run_attempt)))) {
               core.info("Newer check for this exact head exists; no issue update.");
               return;
             }
