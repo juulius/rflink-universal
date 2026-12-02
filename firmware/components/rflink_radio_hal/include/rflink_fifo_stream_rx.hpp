@@ -23,7 +23,6 @@ class FifoStreamRx868 {
   esp_err_t stop();
   bool pop(FifoStreamChunk& out);
   FifoStreamStats stats() const;
-  void sample_rssi(); // ordinary consumer only, try-lock, never deadline task
   RssiEvidence capture_rssi(uint32_t epoch,uint64_t offset,size_t n)const;
   RssiStatus rssi_status()const;
  private:
@@ -39,6 +38,7 @@ class FifoStreamRx868 {
   static void timer_wake(void* context);
   static void worker_entry(void* context);
   void worker_loop();
+  void sample_rssi_locked(); // ordinary consumer pop, existing lifecycle lock
   mutable std::mutex mutex_;
   TaskHandle_t worker_=nullptr;
   esp_timer_handle_t timer_=nullptr;

@@ -299,6 +299,8 @@ static std::string rssi_status_json(unsigned radio,bool supported,
       sample.valid?"stale":"not_measured")+"\""+
     ",\"sample_count\":"+counter(sample.samples)+
     ",\"read_attempt_failures\":"+counter(sample.missed)+
+    ",\"association_eligible_samples\":"+counter(sample.eligible_samples)+
+    ",\"association_eligible_read_failures\":"+counter(sample.eligible_missed)+
     ",\"last_sample_us\":"+(supported && sample.samples?std::to_string(sample.last_us):std::string("null"))+
     ",\"max_read_us\":"+counter(sample.max_read_us)+
     ",\"sample_min_interval_us\":"+(supported?std::to_string(rflink::RssiHistory::kIntervalUs):std::string("null"))+
