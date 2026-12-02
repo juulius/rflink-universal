@@ -30,7 +30,8 @@ static void emit(const RetainedExportWorkspace& w){
 int main(){
   auto store=std::make_unique<DetailStore>();
   auto work=std::make_unique<RetainedExportWorkspace>();
-  assert(store->configure(2));
+  // Include a maximum-length pulse record in the smaller shared Noise arena.
+  assert(store->configure(4));
   int32_t pulses[1024];
   for(unsigned i=0;i<1024;++i)pulses[i]=i%2?-int32_t(i+100):int32_t(i+100);
   constexpr uint64_t key=uint64_t(3)<<62;
