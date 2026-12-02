@@ -30,6 +30,14 @@ static void emit(const RetainedExportWorkspace& w){
 int main(){
   auto store=std::make_unique<DetailStore>();
   auto work=std::make_unique<RetainedExportWorkspace>();
+  static_assert(sizeof(RetainedCaptureStage)<=4096);
+  assert(work->stage.begin_identity(UINT32_MAX,UINT64_MAX,2));
+  assert(*work->stage.capture().identity.boot_id.value()=="4294967295");
+  assert(*work->stage.capture().identity.capture_id.value()==
+    "retained-v1:4294967295:2:18446744073709551615");
+  assert(work->stage.begin_identity(7,1,0));
+  assert(*work->stage.capture().identity.boot_id.value()=="7");
+  assert(*work->stage.capture().identity.capture_id.value()=="retained-v1:7:0:1");
   // Include a maximum-length pulse record in the smaller shared Noise arena.
   assert(store->configure(4));
   int32_t pulses[1024];
