@@ -117,6 +117,8 @@ function offline(error){
 }
 function renderStatus(s){
   lastStatus=s;
+  $('log-universal-option').hidden=s.rx_capture_export_v2!==true;
+  if(s.rx_capture_export_v2!==true)$('log-universal-format').checked=false;
   nextErrorShown=false;
   renderLogCaptureDiagnostics();
   const connected=s.wifi_connected===true;
@@ -1429,13 +1431,15 @@ async function exportFullCsv(event){
     // Ordinary full CSV includes all retained RAW candidate details by default.
     // A separate, manually frozen bench recording is an optional addition.
     let exportUrl=link.href,exportHeaders={},embeddedRaw=false;
+    const universal=lastStatus?.rx_capture_export_v2===true&&$('log-universal-format').checked;
+    if(universal){const url=new URL(exportUrl,window.location.href);url.searchParams.set('rx_schema','2');exportUrl=url.toString();}
     if(sync868TrustedLan()&&$('sync868-key').value.length>=12){
       try{
         const headers=sync868Access();
         const captured=await api(sync868Path,{headers});
         showSync868Status(captured);
         if(!captured.recording&&captured.recorded_bits>0){
-          const url=new URL(link.href,window.location.href);
+          const url=new URL(exportUrl,window.location.href);
           url.searchParams.set('sync868_raw','1');
           exportUrl=url.toString();
           exportHeaders=headers;
@@ -1493,7 +1497,7 @@ async function exportFullCsv(event){
     // stream has been received; a truncated HTTP stream throws above.
     const url=URL.createObjectURL(blob),download=document.createElement('a');
     download.href=url;
-    download.download=link.getAttribute('download')||'RFLink_Diagnostics_Full.csv';
+    download.download=universal?'RFLink_Diagnostics_Universal.csv':(link.getAttribute('download')||'RFLink_Diagnostics_Full.csv');
     download.style.display='none';
     document.body.appendChild(download);download.click();download.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
