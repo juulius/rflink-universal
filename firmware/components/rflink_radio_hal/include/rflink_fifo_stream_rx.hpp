@@ -1,6 +1,7 @@
 #pragma once
 #include "rflink_cc1101_spi.hpp"
 #include "rflink_fifo_stream.hpp"
+#include "rflink_rx_rssi.hpp"
 #include "rflink_rf_profiles.hpp"
 #include "esp_timer.h"
 #include "freertos/task.h"
@@ -22,6 +23,9 @@ class FifoStreamRx868 {
   esp_err_t stop();
   bool pop(FifoStreamChunk& out);
   FifoStreamStats stats() const;
+  void sample_rssi(); // ordinary consumer only, try-lock, never deadline task
+  RssiEvidence capture_rssi(uint32_t epoch,uint64_t offset,size_t n)const;
+  RssiStatus rssi_status()const;
  private:
   struct Io {
     Cc1101SpiBus& bus;
@@ -42,5 +46,6 @@ class FifoStreamRx868 {
   uint64_t wakeups_=0,coalesced_wakeups_=0;
   Io io_;
   FifoStreamPump<Io> pump_;
+  RssiHistory rssi_{};
 };
 }

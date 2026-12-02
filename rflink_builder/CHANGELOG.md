@@ -1,5 +1,11 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.71 (common RSSI observations)
+
+- Display nominal channel RSSI and associated capture sample range, mean and count for all active radios in the existing Logs UI.
+- Retain common quality fields from both legacy and universal CSV/JSON in the Analyzer; show per-radio association counts and peak ranges in full and compact reports.
+- Unknown signal quality stays unknown; no SNR or packet delivery inference. Firmware sampling and board performance require separate validation.
+
 ## v0.6.70 (live universal capture export)
 
 - Select the universal capture format in the existing Logs CSV export when the device advertises support; local and Ingress routes use the same common envelope for retained OOK and streaming FIFO events.

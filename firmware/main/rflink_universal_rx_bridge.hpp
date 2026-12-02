@@ -6,6 +6,7 @@
 #include "rflink_fifo_raw_window.hpp"
 #include "rflink_log_details.hpp"
 #include "rflink_retained_identity.hpp"
+#include "rflink_rx_quality_projection.hpp"
 #include <cstdio>
 #include <new>
 
@@ -64,10 +65,11 @@ class LegacyFifoDetailSink final:public RxCaptureSink {
   DetailStore& store_;
   uint64_t key_;
   uint32_t ms_;
+  RssiEvidence rssi_;
  public:
   bool saved=false;
-  LegacyFifoDetailSink(DetailStore& store,uint64_t key,uint32_t ms):
-    store_(store),key_(key),ms_(ms){}
+  LegacyFifoDetailSink(DetailStore& store,uint64_t key,uint32_t ms,RssiEvidence rssi={}):
+    store_(store),key_(key),ms_(ms),rssi_(rssi){}
   void on_capture(const RxCapture& c) override {
     const auto* offset=c.raw_metadata.source_offset.value();
     const auto* trigger=c.raw_metadata.trigger_offset.value();
@@ -86,6 +88,7 @@ class LegacyFifoDetailSink final:public RxCaptureSink {
     const auto* observed=c.time.observed_at_us.value();
     const auto* frequency=c.rf.frequency_hz.value();
     if(!observed || !frequency || *frequency>UINT32_MAX)return;
+    meta.rssi=rssi_;
     meta.observed_us=*observed;
     meta.configured_frequency_hz=static_cast<uint32_t>(*frequency);
     saved=store_.save_fifo_stream(key_,ms_,c.raw.bytes(),c.raw.count(),meta);
@@ -94,13 +97,14 @@ class LegacyFifoDetailSink final:public RxCaptureSink {
 
 inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
     uint32_t boot,uint64_t event_sequence,uint64_t observed_us,
-    const FifoRawWindow& w,RxCaptureSink& sink) {
+    const FifoRawWindow& w,RxCaptureSink& sink,const RssiEvidence& rssi={}) {
   // Avoid reading beyond the collector's owned byte array if it is corrupt.
   const auto raw=w.size<=w.bytes.size()
     ?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{};
   if(!stage.begin(boot,event_sequence,2,868299900u,w.epoch,observed_us,raw))
     return CaptureCheck::missing_identity;
   auto& c=stage.staging();
+  project_rssi(c.quality,rssi);
   c.rf.transport.set("streaming_fifo",State::reported,"receiver_adapter");
   c.rf.modulation.set("fsk2",State::reported,"configured_receive_profile");
   c.raw_metadata.original_format.set("fifo_stream_hex",State::reported,"legacy_detail_format");
@@ -125,6 +129,7 @@ inline CaptureCheck dispatch_retained_pulses(RetainedCaptureStage& stage,
       evidence.completion_us,RxRawView::pulses(pulses,count)))
     return CaptureCheck::missing_identity;
   auto& c=stage.staging();
+  project_rssi(c.quality,evidence.rssi);
   c.identity.callback_sequence.set(evidence.callback_sequence,State::reported,"rmt_completion_metadata");
   c.time.observed_at_us.set(evidence.completion_us,State::reported,"rmt_completion_callback");
   c.time.time_basis.set("rmt_completion_callback",State::reported,"receiver_adapter");
@@ -144,12 +149,13 @@ class LegacyPulseDetailSink final:public RxCaptureSink {
   uint64_t key_;
   uint32_t ms_;
   bool noise_;
-  uint32_t callback_sequence_; // Legacy-only provenance, not capture identity.
+  uint32_t callback_sequence_; // Callback provenance, not capture identity.
+  RssiEvidence rssi_;
  public:
   bool saved=false;
   LegacyPulseDetailSink(DetailStore& store,uint64_t key,uint32_t ms,bool noise,
-                        uint32_t callback_sequence):
-    store_(store),key_(key),ms_(ms),noise_(noise),callback_sequence_(callback_sequence){}
+                        uint32_t callback_sequence,RssiEvidence rssi={}):
+    store_(store),key_(key),ms_(ms),noise_(noise),callback_sequence_(callback_sequence),rssi_(rssi){}
   void on_capture(const RxCapture& c) override {
     const auto* radio=c.identity.radio_id.value();
     const auto* frequency=c.rf.frequency_hz.value();
@@ -157,7 +163,7 @@ class LegacyPulseDetailSink final:public RxCaptureSink {
     const auto* observed=c.time.observed_at_us.value();
     if(c.raw.kind()!=EvidenceKind::signed_pulses_us || !radio || *radio>=2 ||
        !frequency || *frequency>UINT32_MAX || !epoch || *epoch>UINT32_MAX || !observed)return;
-    const RmtRawMeta meta{*observed,static_cast<uint32_t>(*epoch),callback_sequence_};
+    const RmtRawMeta meta{*observed,static_cast<uint32_t>(*epoch),callback_sequence_,rssi_};
     saved=store_.save_rf(noise_,static_cast<uint8_t>(*radio),key_,ms_,
       static_cast<uint32_t>(*frequency),c.raw.pulses(),nullptr,c.raw.count(),
       false,0,0,0,nullptr,0,false,&meta);

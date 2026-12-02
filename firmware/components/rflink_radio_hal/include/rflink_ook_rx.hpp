@@ -1,6 +1,7 @@
 #pragma once
 #include "rflink_cc1101_spi.hpp"
 #include "rflink_rmt_rx.hpp"
+#include "rflink_rx_rssi.hpp"
 #include "freertos/semphr.h"
 #include <cstdint>
 #include <mutex>
@@ -31,6 +32,13 @@ public:
   esp_err_t start(const RfProfile& profile);
   esp_err_t stop();
   void poll_once();
+  // Worker observer calls this synchronously while poll_once owns the lease.
+  RssiEvidence capture_rssi(const RmtCaptureMeta& m,const int32_t* p,size_t n,bool complete)const{
+    return rssi_.pulses(m.epoch,m.completion_us,p,n,complete);
+  }
+  RssiStatus rssi_status()const{
+    std::lock_guard<std::mutex> guard(diag_mutex_);return rssi_status_;
+  }
   PulseStats stats() const { return capture_.stats(); }
   OokStartDiagnostics start_diagnostics() const {
     std::lock_guard<std::mutex> guard(diag_mutex_);
@@ -43,5 +51,7 @@ private:
   SemaphoreHandle_t operation_lock_ = nullptr;
   mutable std::mutex diag_mutex_;
   OokStartDiagnostics diagnostics_{};
+  RssiHistory rssi_{};
+  RssiStatus rssi_status_{};
 };
 } // namespace rflink

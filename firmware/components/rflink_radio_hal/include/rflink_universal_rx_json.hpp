@@ -122,6 +122,34 @@ class RxJsonWriter {
   }
 };
 
+inline void write_quality_fields(RxJsonWriter& w,const RxQuality& q){
+  w.put("\"rssi_last_dbm\":"); w.field(q.rssi_last_dbm,"dBm");
+  w.put(",\"rssi_min_dbm\":"); w.field(q.rssi_min_dbm,"dBm");
+  w.put(",\"rssi_max_dbm\":"); w.field(q.rssi_max_dbm,"dBm");
+  w.put(",\"rssi_mean_dbm\":"); w.field(q.rssi_mean_dbm,"dBm");
+  w.put(",\"rssi_sample_count\":"); w.field(q.rssi_sample_count,"samples");
+  w.put(",\"rssi_missed_samples\":"); w.field(q.rssi_missed_samples,"samples");
+  w.put(",\"first_sample_us\":"); w.field(q.first_sample_us,"us");
+  w.put(",\"last_sample_us\":"); w.field(q.last_sample_us,"us");
+  w.put(",\"sample_coverage\":"); w.field(q.sample_coverage,"ratio");
+  w.put(",\"max_sample_gap_us\":"); w.field(q.max_sample_gap_us,"us");
+  w.put(",\"rssi_offset_db\":"); w.field(q.rssi_offset_db,"dB");
+  w.put(",\"calibration_state\":"); w.field(q.calibration_state,{});
+  w.put(",\"carrier_sample_count\":"); w.field(q.carrier_sample_count,"samples");
+  w.put(",\"carrier_high_count\":"); w.field(q.carrier_high_count,"samples");
+  w.put(",\"carrier_state\":"); w.field(q.carrier_state,{});
+  w.put(",\"noise_floor_dbm\":"); w.field(q.noise_floor_dbm,"dBm");
+  w.put(",\"noise_sample_count\":"); w.field(q.noise_sample_count,"samples");
+  w.put(",\"noise_age_us\":"); w.field(q.noise_age_us,"us");
+  w.put(",\"snr_estimate_db\":"); w.field(q.snr_estimate_db,"dB");
+  w.put(",\"lqi\":"); w.field(q.lqi,{});
+  w.put(",\"frequency_offset_hz\":"); w.field(q.frequency_offset_hz,"Hz");
+  w.put(",\"hardware_crc_state\":"); w.field(q.hardware_crc_state,{});
+}
+inline bool serialize_quality_json(const RxQuality& q,JsonWrite write,void* context){
+  RxJsonWriter w(write,context);w.put("{");write_quality_fields(w,q);w.put("}");return w.good();
+}
+
 // Input must have passed common finalization. Do not silently fill or
 // reinterpret missing measurements in the presentation layer.
 struct CaptureExportInfo {
@@ -176,28 +204,7 @@ inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* cont
   w.put(",\"clock_sync_state\":"); w.field(c.time.clock_sync_state,{});
   w.put("}");
   w.put(",\"quality\":{");
-  w.put("\"rssi_last_dbm\":"); w.field(c.quality.rssi_last_dbm,"dBm");
-  w.put(",\"rssi_min_dbm\":"); w.field(c.quality.rssi_min_dbm,"dBm");
-  w.put(",\"rssi_max_dbm\":"); w.field(c.quality.rssi_max_dbm,"dBm");
-  w.put(",\"rssi_mean_dbm\":"); w.field(c.quality.rssi_mean_dbm,"dBm");
-  w.put(",\"rssi_sample_count\":"); w.field(c.quality.rssi_sample_count,"samples");
-  w.put(",\"rssi_missed_samples\":"); w.field(c.quality.rssi_missed_samples,"samples");
-  w.put(",\"first_sample_us\":"); w.field(c.quality.first_sample_us,"us");
-  w.put(",\"last_sample_us\":"); w.field(c.quality.last_sample_us,"us");
-  w.put(",\"sample_coverage\":"); w.field(c.quality.sample_coverage,"ratio");
-  w.put(",\"max_sample_gap_us\":"); w.field(c.quality.max_sample_gap_us,"us");
-  w.put(",\"rssi_offset_db\":"); w.field(c.quality.rssi_offset_db,"dB");
-  w.put(",\"calibration_state\":"); w.field(c.quality.calibration_state,{});
-  w.put(",\"carrier_sample_count\":"); w.field(c.quality.carrier_sample_count,"samples");
-  w.put(",\"carrier_high_count\":"); w.field(c.quality.carrier_high_count,"samples");
-  w.put(",\"carrier_state\":"); w.field(c.quality.carrier_state,{});
-  w.put(",\"noise_floor_dbm\":"); w.field(c.quality.noise_floor_dbm,"dBm");
-  w.put(",\"noise_sample_count\":"); w.field(c.quality.noise_sample_count,"samples");
-  w.put(",\"noise_age_us\":"); w.field(c.quality.noise_age_us,"us");
-  w.put(",\"snr_estimate_db\":"); w.field(c.quality.snr_estimate_db,"dB");
-  w.put(",\"lqi\":"); w.field(c.quality.lqi,{});
-  w.put(",\"frequency_offset_hz\":"); w.field(c.quality.frequency_offset_hz,"Hz");
-  w.put(",\"hardware_crc_state\":"); w.field(c.quality.hardware_crc_state,{});
+  write_quality_fields(w,c.quality);
   w.put("}");
   w.put(",\"raw\":{");
   w.put("\"evidence_kind\":"); w.field(c.raw_metadata.evidence_kind,{});
@@ -385,28 +392,7 @@ inline bool serialize_health_json(const RxHealth& c,JsonWrite write,void* contex
   w.put(",\"detail_missing\":"); w.field(c.retention.detail_missing,"records");
   w.put("}");
   w.put(",\"quality\":{");
-  w.put("\"rssi_last_dbm\":"); w.field(c.quality.rssi_last_dbm,"dBm");
-  w.put(",\"rssi_min_dbm\":"); w.field(c.quality.rssi_min_dbm,"dBm");
-  w.put(",\"rssi_max_dbm\":"); w.field(c.quality.rssi_max_dbm,"dBm");
-  w.put(",\"rssi_mean_dbm\":"); w.field(c.quality.rssi_mean_dbm,"dBm");
-  w.put(",\"rssi_sample_count\":"); w.field(c.quality.rssi_sample_count,"samples");
-  w.put(",\"rssi_missed_samples\":"); w.field(c.quality.rssi_missed_samples,"samples");
-  w.put(",\"first_sample_us\":"); w.field(c.quality.first_sample_us,"us");
-  w.put(",\"last_sample_us\":"); w.field(c.quality.last_sample_us,"us");
-  w.put(",\"sample_coverage\":"); w.field(c.quality.sample_coverage,"ratio");
-  w.put(",\"max_sample_gap_us\":"); w.field(c.quality.max_sample_gap_us,"us");
-  w.put(",\"rssi_offset_db\":"); w.field(c.quality.rssi_offset_db,"dB");
-  w.put(",\"calibration_state\":"); w.field(c.quality.calibration_state,{});
-  w.put(",\"carrier_sample_count\":"); w.field(c.quality.carrier_sample_count,"samples");
-  w.put(",\"carrier_high_count\":"); w.field(c.quality.carrier_high_count,"samples");
-  w.put(",\"carrier_state\":"); w.field(c.quality.carrier_state,{});
-  w.put(",\"noise_floor_dbm\":"); w.field(c.quality.noise_floor_dbm,"dBm");
-  w.put(",\"noise_sample_count\":"); w.field(c.quality.noise_sample_count,"samples");
-  w.put(",\"noise_age_us\":"); w.field(c.quality.noise_age_us,"us");
-  w.put(",\"snr_estimate_db\":"); w.field(c.quality.snr_estimate_db,"dB");
-  w.put(",\"lqi\":"); w.field(c.quality.lqi,{});
-  w.put(",\"frequency_offset_hz\":"); w.field(c.quality.frequency_offset_hz,"Hz");
-  w.put(",\"hardware_crc_state\":"); w.field(c.quality.hardware_crc_state,{});
+  write_quality_fields(w,c.quality);
   w.put("}");
   w.put("}");return w.good();
 }

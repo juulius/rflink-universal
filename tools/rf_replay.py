@@ -75,6 +75,50 @@ def _canonical_value(obj, group, name):
     return value
 
 
+def _safe_rssi_quality(source):
+    """Keep only known RSSI fields and provenance; do not copy private strings."""
+    if not isinstance(source, dict):
+        return {}
+    fields = {
+        "rssi_last_dbm": ("dBm", -138, -10),
+        "rssi_min_dbm": ("dBm", -138, -10),
+        "rssi_max_dbm": ("dBm", -138, -10),
+        "rssi_mean_dbm": ("dBm", -138, -10),
+        "rssi_sample_count": ("samples", 0, 16),
+        "rssi_missed_samples": ("samples", 0, 16),
+        "first_sample_us": ("us", 0, 2**64-1),
+        "last_sample_us": ("us", 0, 2**64-1),
+        "rssi_offset_db": ("dB", 0, 150),
+    }
+    methods = {"cc1101_rssi_rmt_estimated_interval",
+               "cc1101_rssi_fifo_service_coordinate", "nominal_cc1101_conversion"}
+    reasons = {"not_recorded", "no_associated_sample", "sample_history_busy",
+               "nominal_uncalibrated_offset", "sample_arithmetic_mean_dbm"}
+    result = {}
+    for key, (unit, low, high) in fields.items():
+        field = source.get(key)
+        if not isinstance(field, dict) or field.get("unit") != unit:
+            continue
+        value, state = field.get("value"), field.get("state")
+        method, reason = field.get("method"), field.get("reason")
+        if ((method is not None and not isinstance(method, str)) or
+                (reason is not None and not isinstance(reason, str))):
+            continue
+        if value is None:
+            if state not in ("not_measured", "not_recorded", "unavailable") or reason not in reasons:
+                continue
+            method = None
+        else:
+            if (type(value) not in (int, float) or not low <= value <= high or
+                    state not in ("estimated", "reported", "measured", "derived") or
+                    method not in methods or (reason is not None and reason not in reasons)):
+                continue
+            if unit in ("samples", "us") and type(value) is not int:
+                continue
+        result[key] = dict(value=value, unit=unit, state=state, method=method, reason=reason)
+    return result
+
+
 def _canonical_replay_input(obj, meta):
     """Compatibility at the offline analysis boundary; no new RF interpretation."""
     v = lambda group, name: _canonical_value(obj, group, name)
@@ -119,6 +163,9 @@ def _canonical_replay_input(obj, meta):
     # hash, not the device-local ID or original waveform.
     converted = _parse_capture(old, meta)
     converted["retained_capture_id"] = ident
+    quality = _safe_rssi_quality(obj.get("quality"))
+    if quality:
+        converted["rx_quality"] = quality
     token = json.dumps([ident, converted.get("pulses_us", converted.get("hex"))],
                        separators=(",", ":"))
     converted["capture_id"] = hashlib.sha256(token.encode("utf-8")).hexdigest()[:20]
@@ -194,6 +241,9 @@ def _parse_capture(obj, meta=None):
                           if k in obj}),
         **normalized,
     }
+    quality = _safe_rssi_quality(obj.get("rx_quality"))
+    if quality:
+        capture["rx_quality"] = quality
     # Preserve only bounded numeric/enum observation fields, never arbitrary
     # imported dictionaries or a new interpretation of absent measurements.
     for field, keys in (
@@ -820,6 +870,8 @@ def replay(captures, structural_only=False):
             "capture_id", "radio", "frequency_hz", "format", "capture_phase",
             "boot_id", "sequence", "event_utc", "uptime_ms", "timestamp_utc_ms", "count")}
         out["quality"] = cap["quality"]
+        if cap.get("rx_quality"):
+            out["rx_quality"] = cap["rx_quality"]
         for field in ("bit_count", "observation", "carrier_context", "decoder_input_count", "activity_id", "sampled_span_us", "short_history", "limited", "stream_epoch", "stream_offset", "trigger_offset", "incomplete", "time_basis"):
             if field in cap:
                 out[field] = cap[field]
@@ -962,6 +1014,18 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
     ramses_prefixes = analyze_prefixes(captures, outputs) if not structural_only else None
     rtl433_report = compare_rtl433(captures, outputs) if rtl433 and not structural_only else None
     summary = collections.Counter()
+    rssi_insights = {}
+    for radio in range(3):
+        rows = [r for r in outputs if r["radio"] == radio]
+        values = [r.get("rx_quality", {}).get("rssi_max_dbm", {}).get("value") for r in rows]
+        peaks = [v for v in values if v is not None]
+        rssi_insights[str(radio)] = {
+            "captures": len(rows), "with_associated_rssi": len(peaks),
+            "without_associated_rssi": len(rows)-len(peaks),
+            "min_capture_peak_dbm": min(peaks) if peaks else None,
+            "max_capture_peak_dbm": max(peaks) if peaks else None,
+            "median_capture_peak_dbm": statistics.median(peaks) if peaks else None,
+        }
     for rec in outputs:
         summary[f"radio_{rec['radio']}"] += 1
         summary[rec["result"]["reason"]] += 1
@@ -977,6 +1041,7 @@ def make_report(captures, counters, issues, structural_only=False, rtl433=False)
         "warnings": issues,
         "decoder_mode": "structural_only" if structural_only else "native_firmware_codecs",
         "summary": dict(sorted(summary.items())),
+        "rssi_insights": rssi_insights,
         "results": outputs,
         "rf433_insights": rf433_insights,
         "rf868_insights": rf868_insights,

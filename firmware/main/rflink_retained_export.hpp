@@ -67,6 +67,7 @@ struct RetainedExportWorkspace {
     if(pulse){
       RmtRawMeta p{};
       std::memcpy(&p,data+data_bytes,sizeof(p));
+      project_rssi(c.quality,p.rssi);
       std::memcpy(pulses,data,data_bytes);
       c.raw=RxRawView::pulses(pulses,n);
       c.identity.rx_epoch.set(p.epoch,State::reported,"rmt_completion_metadata");
@@ -85,6 +86,7 @@ struct RetainedExportWorkspace {
     }else{
       FifoRawMeta p{};
       std::memcpy(&p,data+data_bytes,sizeof(p));
+      project_rssi(c.quality,p.rssi);
       if(p.epoch!=e.correlation_id || p.incomplete>1 ||
          p.trigger_offset<p.offset || p.trigger_offset-p.offset>=n)
         return missing("invalid","invalid_fifo_provenance");
