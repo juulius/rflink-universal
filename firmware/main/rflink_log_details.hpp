@@ -17,6 +17,10 @@ struct FifoRawMeta {
   uint64_t offset=0, trigger_offset=0;
   uint32_t epoch=0;
   uint8_t incomplete=0;
+  // Exact consumer observation from the common capture, not RF edge time.
+  // Nonzero configured frequency indicates these two fields were supplied.
+  uint32_t configured_frequency_hz=0;
+  uint64_t observed_us=0;
 };
 // Volatile storage format, independent of the driver ABI.
 struct RmtRawMeta {

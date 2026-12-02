@@ -63,6 +63,12 @@ int main() {
     assert(!meta.has_quality);
     assert(std::memcmp(snapshot->bytes.data()+sizeof(meta),w.bytes.data(),w.size)==0);
     assert(offset.epoch==3 && offset.offset==100 && offset.trigger_offset==102 && offset.incomplete==1);
+    assert(offset.observed_us==123456 && offset.configured_frequency_hz==868299900);
+    char identity[64];
+    const auto length=retained_identity(identity,sizeof(identity),7,2,42);
+    assert(length && std::string_view(identity,length)=="retained-v1:7:2:42");
+    assert(!retained_identity(identity,sizeof(identity),0,2,42));
+    assert(!retained_identity(identity,2,7,2,42));
     const auto old_hash=meta.hash;
     assert(store->save_fifo_stream(key+1,123,w.bytes.data(),w.size,offset));
     assert(store->copy(6,2,key+1,snapshot.get()));

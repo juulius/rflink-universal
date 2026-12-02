@@ -62,6 +62,12 @@ A temporary common migration diagnostic object (`rx_migration`, schema `rflink-r
 
 Host fixtures cover preference order and snapshot semantics; CI and board validation remain pending at implementation. Next: obtain an Experimental full CSV from this stack, confirm memory/retention/fallback/timing, then close the canonical retained representation and common capture export slice. Keep #265 draft.
 
+### Retained identity and provenance parity
+
+For current retained pre-filter RMT and streaming FIFO events, use the device-local ID `retained-v1:<boot>:<radio>:<event_sequence>` in both common staging and existing CSV/RAW detail. Derive only from the actual retained event namespace, never from a decoder or callback counter; scope remains one device. The existing offline normalizer verifies the explicit ID and both sequence fields against its source boot/radio/event components before selecting the new namespace. Historical exports without the marker keep their legacy IDs. This is not a physical transmission ID. RMT callback sequence remains a distinct compatibility provenance field; it still needs a dedicated common field/mapping before final export.
+
+Store exact FIFO consumer observation microseconds and configured profile frequency in the existing volatile FIFO trailer, including fallback saves. The event millisecond timestamp is derived from the same observation. No assumed RF edge time, on-air duration, RSSI or decoded bits. Keep old frequency_hz label and existing approximate/byte hash for legacy readers; configured_frequency_hz supplies the actual profile value. Both existing private capture JSON and full CSV expose the retained identity and observation metadata. No extra RAW copy or enlarged arena; the FIFO trailer grows slightly, so byte capacity can constrain retained count. Old exported files are still supported. This increment is a compatibility step, not a second permanent schema; next project the compact evidence directly into the common serializer, including missing RAW and downstream fields. Do not retain duplicate expanded JSON or add transport-specific public paths.
+
 ## 3. Universal quality observations (RxQuality)
 
 - RSSI: CC1101 RSSI register conversion uses signed raw/2 minus nominal offset (normally 74 dB); record offset and calibration status. A packet-latched RSSI, live sample, sample correlated with a capture, and peak estimate are distinct methods. Do not present last idle sample as the capture's RSSI. RSSI is not proof of correct bits or signal identity.

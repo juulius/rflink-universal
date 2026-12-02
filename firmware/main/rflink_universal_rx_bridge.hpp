@@ -5,6 +5,7 @@
 #include "rflink_universal_rx_finalize.hpp"
 #include "rflink_fifo_raw_window.hpp"
 #include "rflink_log_details.hpp"
+#include "rflink_retained_identity.hpp"
 #include <cstdio>
 #include <new>
 
@@ -31,11 +32,10 @@ class RetainedCaptureStage {
     new(&capture_) RxCapture{};
     if(!boot || !event_sequence || !frequency_hz)return false;
     const int bn=std::snprintf(boot_text_,sizeof(boot_text_),"%lu",static_cast<unsigned long>(boot));
-    const int cn=std::snprintf(capture_text_,sizeof(capture_text_),"retained-v1:%lu:%u:%llu",
-      static_cast<unsigned long>(boot),unsigned(radio),static_cast<unsigned long long>(event_sequence));
-    if(bn<=0 || size_t(bn)>=sizeof(boot_text_) || cn<=0 || size_t(cn)>=sizeof(capture_text_))return false;
+    const auto id=retained_identity(capture_text_,sizeof(capture_text_),boot,radio,event_sequence);
+    if(bn<=0 || size_t(bn)>=sizeof(boot_text_) || !id)return false;
     capture_.identity.boot_id.set(Text(boot_text_,size_t(bn)),State::reported,"persistent_boot_sequence");
-    capture_.identity.capture_id.set(Text(capture_text_,size_t(cn)),State::derived,"retained_event_identity_v1");
+    capture_.identity.capture_id.set(Text(capture_text_,id),State::derived,"retained_event_identity_v1");
     capture_.identity.capture_sequence.set(event_sequence,State::derived,"retained_event_sequence");
     capture_.identity.event_sequence.set(event_sequence,State::reported,"log_store_sequence");
     capture_.identity.radio_id.set(radio,State::reported,"receiver_adapter");
@@ -75,6 +75,11 @@ class LegacyFifoDetailSink final:public RxCaptureSink {
     meta.offset=*offset;meta.trigger_offset=*trigger;
     meta.epoch=static_cast<uint32_t>(*epoch);
     meta.incomplete=*state=="incomplete"?1:0;
+    const auto* observed=c.time.observed_at_us.value();
+    const auto* frequency=c.rf.frequency_hz.value();
+    if(!observed || !frequency || *frequency>UINT32_MAX)return;
+    meta.observed_us=*observed;
+    meta.configured_frequency_hz=static_cast<uint32_t>(*frequency);
     saved=store_.save_fifo_stream(key_,ms_,c.raw.bytes(),c.raw.count(),meta);
   }
 };

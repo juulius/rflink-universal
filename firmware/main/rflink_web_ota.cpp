@@ -21,6 +21,7 @@
 #include "rflink_ota_slot_guard.hpp"
 #include "rflink_log_store.hpp"
 #include "rflink_log_details.hpp"
+#include "rflink_retained_identity.hpp"
 #include "rflink_signal_observation.hpp"
 #include "rflink_rx_carrier_history.hpp"
 #include "rflink_native_ui_assets.hpp"
@@ -843,7 +844,17 @@ static std::string rmt_capture_meta_json(const rflink::DetailSnapshot& d,const r
   return std::string("\"rx_epoch\":")+std::to_string(m.epoch)+
     ",\"observed_at_us\":"+std::to_string(m.completion_us)+
     ",\"callback_sequence\":"+std::to_string(m.callback_sequence)+
-    ",\"time_basis\":\"rmt_completion_callback\"";
+    ",\"time_basis\":\"rmt_completion_callback\",\"configured_frequency_hz\":"+std::to_string(meta.frequency_hz);
+}
+// Use the same retained-event ID as the live capture stage. Legacy decoder
+// sequence IDs belong to a different namespace and must not enter this path.
+static std::string retained_identity_json(uint8_t radio,uint64_t sequence){
+  const auto boot=rflink::time_boot_id();
+  char id[64];
+  if(!rflink::universal::retained_identity(id,sizeof(id),boot,radio,sequence))return {};
+  return std::string("\"capture_id\":\"")+id+"\",\"boot_id\":"+std::to_string(boot)+
+    ",\"capture_sequence\":"+std::to_string(sequence)+
+    ",\"event_sequence\":"+std::to_string(sequence);
 }
 static std::string fifo_stream_meta_json(const rflink::DetailSnapshot& d,const rflink::RfDetailMeta& meta){
   rflink::FifoRawMeta m{};
@@ -852,7 +863,9 @@ static std::string fifo_stream_meta_json(const rflink::DetailSnapshot& d,const r
     ",\"stream_offset\":"+std::to_string(m.offset)+
     ",\"trigger_offset\":"+std::to_string(m.trigger_offset)+
     ",\"incomplete\":"+(m.incomplete?"true":"false")+
-    ",\"time_basis\":\"consumer_uptime\"";
+    ",\"time_basis\":\"consumer_uptime\",\"rx_epoch\":"+std::to_string(m.epoch)+
+    ",\"callback_sequence\":null,\"observed_at_us\":"+(m.configured_frequency_hz?std::to_string(m.observed_us):std::string("null"))+
+    ",\"configured_frequency_hz\":"+(m.configured_frequency_hz?std::to_string(m.configured_frequency_hz):std::string("null"));
 }
 static esp_err_t raw_capture_get(httpd_req_t* req) {
   uint64_t radio=UINT64_MAX,sequence=0;
@@ -922,6 +935,9 @@ static esp_err_t raw_capture_get(httpd_req_t* req) {
     const auto observation=signal_observation_json(*detail,meta,requested_sync);
     if(!observation.empty())result+="\"observation\":"+observation+",";
     if(detail->format==rflink::DetailFormat::fifo_stream){
+      const auto identity=retained_identity_json(static_cast<uint8_t>(radio),sequence);
+      if(!identity.empty())result+=identity+",";
+      result+="\"capture_phase\":\"fifo868_stream_window\",";
       result+=fifo_stream_meta_json(*detail,meta)+",";
     }else if(requested_sync){
       result+="\"bit_count\":"+std::to_string(meta.count*8u)+",";
@@ -929,7 +945,11 @@ static esp_err_t raw_capture_get(httpd_req_t* req) {
     }
     if(detail->format==rflink::DetailFormat::pulses){
       const auto provenance=rmt_capture_meta_json(*detail,meta);
-      if(!provenance.empty())result+=provenance+",";
+      if(!provenance.empty()){
+        const auto identity=requested_pre_filter?retained_identity_json(static_cast<uint8_t>(radio),sequence):std::string{};
+        if(!identity.empty())result+=identity+",";
+        result+="\"capture_phase\":\"pre_filter_rmt\","+provenance+",";
+      }
       result+="\"pulses_us\":[";
       for(size_t i=0;i<meta.count;++i){
         int32_t value=0;
@@ -1239,6 +1259,8 @@ static bool export_copy_detail(const rflink::LogRecord& e,
   const auto observation=signal_observation_json(*snapshot,meta,sync);
   if(!observation.empty())json+=",\"observation\":"+observation;
   if(e.code==58){
+    const auto identity=retained_identity_json(radio,e.sequence);
+    if(!identity.empty())json+=","+identity;
     json+=","+fifo_stream_meta_json(*snapshot,meta);
   }else if(sync){
     json+=",\"bit_count\":"+std::to_string(meta.count*8u);
@@ -1252,7 +1274,11 @@ static bool export_copy_detail(const rflink::LogRecord& e,
                    ",\"rmt_symbols\":"+std::to_string(e.profile);
   if(pulses){
     const auto provenance=rmt_capture_meta_json(*snapshot,meta);
-    if(!provenance.empty())json+=","+provenance;
+    if(!provenance.empty()){
+      const auto identity=(e.code==46 || unified)?retained_identity_json(radio,e.sequence):std::string{};
+      if(!identity.empty())json+=","+identity;
+      json+=","+provenance;
+    }
     json+=",\"pulses_us\":[";
     for(size_t i=0;i<meta.count;++i){
       int32_t duration=0;
