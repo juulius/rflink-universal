@@ -1,5 +1,10 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.70 (live universal capture export)
+
+- Select the universal capture format in the existing Logs CSV export when the device advertises support; local and Ingress routes use the same common envelope for retained OOK and streaming FIFO events.
+- Existing Analyzer accepts the new CSV and standalone JSON at its input boundary, and still accepts historical formats. Missing or invalid RAW is not a decoded signal. Legacy export remains available during validation.
+
 ## v0.6.69 (shifted streaming FIFO patterns)
 
 - Search retained 868 FIFO windows for informative exact bit substrings at arbitrary bit offsets and both polarities.
