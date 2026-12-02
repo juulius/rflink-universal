@@ -1,5 +1,6 @@
 #pragma once
 #include "rflink_fifo_stream.hpp"
+#include "rflink_rx_rssi.hpp"
 namespace rflink {
 struct FifoRawWindow {
   std::array<uint8_t,384> bytes{};
@@ -7,6 +8,7 @@ struct FifoRawWindow {
   uint64_t offset=0,trigger_offset=0;
   uint32_t epoch=0;
   bool incomplete=false;
+  RssiEvidence rssi{};
 };
 // Single ordinary RX worker. No allocation, no protocol assumptions.
 // Trigger is a sample near FIFO service, not an RF packet boundary.
