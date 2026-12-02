@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "e075c22b9b0d",
+  "source_fingerprint": "367a2f9a6f1d",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -161,8 +161,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_cc1101_spi.hpp",
-      "bytes": 4350,
-      "sha256": "0a688169563ef76d57e913998566ca5ba6910851fc25972f953ed3e0d5079358"
+      "bytes": 4403,
+      "sha256": "d442f464364c1a4a69ce1a75f72c46bca71926751e66c06bd1a4c087d4095042"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_clocked_bit_capture.hpp",
@@ -171,13 +171,13 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_fifo_stream.hpp",
-      "bytes": 7264,
-      "sha256": "3565c913abc46a7deec98078319b2397c5ac28f7f5cdc67e1de25c52e476a5be"
+      "bytes": 7372,
+      "sha256": "18c088263705d58751ce5ed1c71980e598cc6453f052ebb7bcc3b4634800207c"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_fifo_stream_rx.hpp",
-      "bytes": 1570,
-      "sha256": "6b80fb35fc2079b3bf3cc209fd22a7309498f176016e7d7d9f135bae211ea756"
+      "bytes": 1810,
+      "sha256": "927596f74379f9630f62c5eaedeb4d3baea625e21f7518b4709189019fbb1cdb"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_native_boot_guard.hpp",
@@ -186,8 +186,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_ook_rx.hpp",
-      "bytes": 1641,
-      "sha256": "7e2505885a0cb075facb2926112db8613bae691adc038b4cefb1244cba4ef781"
+      "bytes": 2076,
+      "sha256": "18cdcdf607efbfb76b0074648e900ad571632bfddd663b3afcb775e71461eff6"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_packet_rx.hpp",
@@ -250,6 +250,16 @@
       "sha256": "273c25c71c53f411571fee0978c9764115cddf4894987a6b644aea36efa3b665"
     },
     {
+      "path": "components/rflink_radio_hal/include/rflink_rx_quality_projection.hpp",
+      "bytes": 2113,
+      "sha256": "99f951d7fef64e137a1774ec6a87c2eb14ceb48faa2492f81562d4a5d3be1ed6"
+    },
+    {
+      "path": "components/rflink_radio_hal/include/rflink_rx_rssi.hpp",
+      "bytes": 3906,
+      "sha256": "eff942be598d1002736ca9fee996a6bb73f415598b7cee52df329c61d28368bc"
+    },
+    {
       "path": "components/rflink_radio_hal/include/rflink_rx_sink.hpp",
       "bytes": 1290,
       "sha256": "23c831fef3302773ec62c1ff71fe89724fe89582d1f36d6b5a6f92ae7a550036"
@@ -301,13 +311,13 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_universal_rx_json.hpp",
-      "bytes": 24227,
-      "sha256": "bc59ccfb9062b358379654926f322ff5c0754322832df06ae13d81aadf1ae5ff"
+      "bytes": 22711,
+      "sha256": "b2017795fbb73a0205be78d37f0eec01d42e553eee4aa722d8d9e685690517fe"
     },
     {
       "path": "components/rflink_radio_hal/rflink_cc1101_spi.cpp",
-      "bytes": 16769,
-      "sha256": "9ffd365aa464ecdc2ca915063cb96bcbd5da235742b69c16a2d4b44eab4679f1"
+      "bytes": 16886,
+      "sha256": "d6a6241cc846fb1ee53f8d1f8e9b18cf0cf15a00d94f136687f7d7ad84a52705"
     },
     {
       "path": "components/rflink_radio_hal/rflink_clocked_bit_capture.cpp",
@@ -316,8 +326,8 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_fifo_stream_rx.cpp",
-      "bytes": 4987,
-      "sha256": "89a43dc4dfc4644a7e9250a4c37273703d9e350ef942fac49b3dae24179055fc"
+      "bytes": 6298,
+      "sha256": "2de72365d90a5779217b1943742b59ddd2581f1075d1f5bffca26dfb6a2223dd"
     },
     {
       "path": "components/rflink_radio_hal/rflink_native_boot_guard.cpp",
@@ -326,8 +336,8 @@
     },
     {
       "path": "components/rflink_radio_hal/rflink_ook_rx.cpp",
-      "bytes": 4465,
-      "sha256": "88cc308eb7a341c7837024d5fa9e1c29107503e6dd41a0a647008f55231909e4"
+      "bytes": 5220,
+      "sha256": "d5c3b682eccfcf1c9ee370be4a1c6898b2067fd0a8742f9ebb582fc4a77abcaf"
     },
     {
       "path": "components/rflink_radio_hal/rflink_packet_rx.cpp",
@@ -406,8 +416,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 62299,
-      "sha256": "15c36f56c020dcb769a9de6bf652bce57175b8ff3f3db9cc99757029abb3246d"
+      "bytes": 62860,
+      "sha256": "6721b55707e3b3b107ecae3fe8a3c6aad23a83d8f15d3220eafb3bd5323d2514"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -446,8 +456,8 @@
     },
     {
       "path": "main/rflink_log_details.hpp",
-      "bytes": 11751,
-      "sha256": "80ec4ec2b91899da0c5be3ddc445339c07daf31d68d478b5afb99618d274c93d"
+      "bytes": 11827,
+      "sha256": "463dcdf70f68e59fde00a4a7bc30d85d52dc9deec0087f258cbd05f7e10010b2"
     },
     {
       "path": "main/rflink_log_store.hpp",
@@ -501,8 +511,8 @@
     },
     {
       "path": "main/rflink_retained_export.hpp",
-      "bytes": 7434,
-      "sha256": "adca6c2aec074325a71eb26e652ad1043670ddc9df2227dc63b1b5cfc645f4e8"
+      "bytes": 7510,
+      "sha256": "71cb849da03fac625d5d22aa60894e7eed3e87c59ceb9cb94d1cab712c26aaf2"
     },
     {
       "path": "main/rflink_retained_identity.hpp",
@@ -561,8 +571,8 @@
     },
     {
       "path": "main/rflink_universal_rx_bridge.hpp",
-      "bytes": 10513,
-      "sha256": "bce80b449b2e14a1d03d11e2c02d8fcfcd29f5c1c6d0c5ed765acbd06c50b8e9"
+      "bytes": 10792,
+      "sha256": "8837a8f3d2fe946739b34cb63e3e3e0a5590ddbb5f7a15a239b8c86718da5360"
     },
     {
       "path": "main/rflink_universal_rx_budget.hpp",
@@ -576,8 +586,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 147776,
-      "sha256": "a60afc846aef92921dfecb63c511631449b8a5bddda82c6e8e751e1f4eca5ab6"
+      "bytes": 150170,
+      "sha256": "3ae7421280d3e8dcd2520802a69474d891f283afacc2e25eb5a652f84e01b4c3"
     },
     {
       "path": "main/rflink_web_ota.hpp",
@@ -591,8 +601,8 @@
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 99212,
-      "sha256": "91fee4781f1b22e550d4b63a5a5174a6243f4a944a2a3ce12fc828ecfcbce335"
+      "bytes": 100123,
+      "sha256": "0718bd304ca1427d10c8435138e633f02f179a144e4eaf16379a82ef4db7a4c3"
     },
     {
       "path": "main/webui/index.html",
@@ -621,8 +631,8 @@
     },
     {
       "path": "tests/TEST_HOST.sh",
-      "bytes": 6048,
-      "sha256": "975790fa9148a2a91cc63e47ac794fc395592f0486a73a48f0c59139cd0c52be"
+      "bytes": 6086,
+      "sha256": "ed8834102971dd8b09a4967d4d63400c4c9100fafadb852834ffda94759fa7e6"
     },
     {
       "path": "tests/fixture_sync868_device_replay.cpp",
