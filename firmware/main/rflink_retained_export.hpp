@@ -7,8 +7,8 @@
 
 namespace rflink::universal {
 inline bool is_retained_capture_event(const LogRecord& e) {
-  return (e.radio<2 && (e.flags&kUnified433Capture)) ||
-    (e.radio==2 && e.code==static_cast<uint16_t>(LogCode::rx868_fifo_stream_raw));
+  return e.stream<=1 && ((e.radio<2 && (e.flags&kUnified433Capture)) ||
+    (e.radio==2 && e.code==static_cast<uint16_t>(LogCode::rx868_fifo_stream_raw)));
 }
 
 struct RetainedExportWorkspace {
