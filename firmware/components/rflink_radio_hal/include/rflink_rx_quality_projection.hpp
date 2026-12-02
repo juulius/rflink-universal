@@ -9,6 +9,15 @@ inline void project_rssi(RxQuality& q,const RssiEvidence& e){
   if(e.association==RssiAssociation::none)return;
   const Text method=e.association==RssiAssociation::rmt_estimated_interval?
     "cc1101_rssi_rmt_estimated_interval":"cc1101_rssi_fifo_service_coordinate";
+  if(e.lookup_unavailable){
+    q.rssi_sample_count.missing(State::unavailable,"sample_history_busy");
+    q.rssi_missed_samples.missing(State::unavailable,"sample_history_busy");
+    q.rssi_last_dbm.missing(State::unavailable,"sample_history_busy");
+    q.rssi_min_dbm.missing(State::unavailable,"sample_history_busy");
+    q.rssi_max_dbm.missing(State::unavailable,"sample_history_busy");
+    q.rssi_mean_dbm.missing(State::unavailable,"sample_history_busy");
+    return;
+  }
   q.rssi_sample_count.set(e.count,State::reported,method);
   q.rssi_missed_samples.set(e.missed,State::reported,method);
   if(!e.count){
