@@ -101,7 +101,7 @@ g++ -std=c++17 -O2 -pthread -Wall -Wextra -Werror "${inc[@]}" \
 python3 tools/audit_all_sources.py
 python3 tests/test_stage17_contract.py
 python3 tools/check_embedded_js.py
-g++ -std=c++17 -O2 -pthread -Wall -Wextra -Werror -Imain \
+g++ -std=c++17 -O2 -pthread -Wall -Wextra -Werror -Imain -Icomponents/rflink_radio_hal/include \
   tests/test_log_details.cpp -o /tmp/rflink_log_details
 /tmp/rflink_log_details
 # Native log view must not shift while a detail row is expanded.
