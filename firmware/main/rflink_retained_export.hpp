@@ -86,6 +86,7 @@ struct RetainedExportWorkspace {
     }else{
       FifoRawMeta p{};
       std::memcpy(&p,data+data_bytes,sizeof(p));
+      project_rssi(c.quality,p.rssi);
       if(p.epoch!=e.correlation_id || p.incomplete>1 ||
          p.trigger_offset<p.offset || p.trigger_offset-p.offset>=n)
         return missing("invalid","invalid_fifo_provenance");
