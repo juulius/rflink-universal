@@ -40,6 +40,7 @@ class FifoStreamBuffer {
  public:
   void boundary(){++epoch_; offset_=0;}
   uint32_t epoch() const{return epoch_;}
+  uint64_t next_offset()const{return offset_;}
   size_t used() const{return used_;}
   bool append(const uint8_t* data,size_t n,bool carrier_sample=false){
     if(!data || !n || n>32 || n>Capacity-used_)return false;
@@ -88,6 +89,7 @@ class FifoStreamPump {
   void start(){boundary();s_.listening=true;s_.fault=FifoStreamFault::none;last_poll_=0;have_poll_=false;}
   void stop(){if(s_.listening)boundary();s_.listening=false;}
   FifoStreamStats stats() const{return s_;}
+  uint64_t next_offset()const{return buffer_.next_offset();}
   bool pop(FifoStreamChunk& out){
     if(!buffer_.pop(out))return false;
     s_.bytes_popped+=out.size;occupancy();return true;
