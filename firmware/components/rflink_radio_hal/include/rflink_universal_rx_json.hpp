@@ -204,7 +204,7 @@ inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* cont
   w.put(",\"original_format\":"); w.field(c.raw_metadata.original_format,{});
   w.put(",\"capture_phase\":"); w.field(c.raw_metadata.capture_phase,{});
   w.put(",\"data\":");
-  if(absent){w.put("{\"value\":null");w.suffix({},State::unavailable,{},*info->reason.value());}
+  if(absent){w.put("{\"value\":null");w.suffix({},*info->raw_state.value()=="invalid"?State::invalid:State::unavailable,{},*info->reason.value());}
   else w.raw(c.raw);
   w.put(",\"count\":"); w.field(c.raw_metadata.count,{});
   w.put(",\"count_unit\":"); w.field(c.raw_metadata.count_unit,{});
