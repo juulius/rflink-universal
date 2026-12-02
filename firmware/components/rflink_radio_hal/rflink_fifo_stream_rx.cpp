@@ -72,13 +72,16 @@ void FifoStreamRx868::sample_rssi(){
 RssiEvidence FifoStreamRx868::capture_rssi(uint32_t epoch,uint64_t offset,size_t n)const{
   std::unique_lock<std::mutex> lock(mutex_,std::try_to_lock);
   if(!lock.owns_lock()){
-    RssiEvidence e{};e.association=RssiAssociation::fifo_service_coordinate;return e;
+    RssiEvidence e{};e.association=RssiAssociation::fifo_service_coordinate;
+    e.lookup_unavailable=true;return e;
   }
   return rssi_.fifo(epoch,offset,n);
 }
 RssiStatus FifoStreamRx868::rssi_status()const{
   std::lock_guard<std::mutex> lock(mutex_);
-  auto s=rssi_.status();if(!pump_.stats().listening)s.valid=false;return s;
+  auto s=rssi_.status();const auto st=pump_.stats();
+  if(!st.listening || st.epoch!=s.epoch)s.valid=false;
+  return s;
 }
 FifoStreamStats FifoStreamRx868::stats() const{
   std::lock_guard<std::mutex> lock(mutex_);
