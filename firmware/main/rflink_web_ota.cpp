@@ -575,6 +575,7 @@ static std::string status_snapshot_json(){
       std::to_string(dc.acurite_609txc_messages)+
       ",\"fineoffset_wh2\":"+
       std::to_string(dc.fineoffset_wh2_messages)+"}";
+    snapshot+=",\"rx_capture_export_v2\":true";
     snapshot+=",\"rx_migration\":";
     snapshot+=radio_ready && migration_provider
       ?rflink::universal::migration_snapshot_json(migration_provider->snapshot()):"null";
@@ -1485,7 +1486,8 @@ static esp_err_t logs_csv_get(httpd_req_t* req){
   httpd_resp_set_type(req,"text/csv; charset=utf-8");
   httpd_resp_set_hdr(req,"Cache-Control","no-store");
   httpd_resp_set_hdr(req,"X-Content-Type-Options","nosniff");
-  httpd_resp_set_hdr(req,"Content-Disposition",
+  httpd_resp_set_hdr(req,"Content-Disposition",universal_mode?
+                     "attachment; filename=RFLink_Diagnostics_Universal.csv":
                      "attachment; filename=RFLink_Diagnostics_Full.csv");
   if(httpd_resp_send_chunk(req,kDiagnosticCsvHeader,
                          sizeof(kDiagnosticCsvHeader)-1)!=ESP_OK)return ESP_FAIL;
