@@ -196,6 +196,9 @@ def normalize_legacy_capture(obj, meta=None, *, device_scope=None):
         observed = _uint(source.get("observed_at_us"))
         if epoch is not None and epoch <= 2**32-1 and observed is not None:
             _reported(out, "identity", "rx_epoch", epoch, "rmt_completion_metadata")
+            callback = _uint(source.get("callback_sequence"))
+            if callback is not None and callback <= 2**32-1:
+                _reported(out, "identity", "callback_sequence", callback, "rmt_completion_metadata")
             _reported(out, "time", "observed_at_us", observed, "rmt_completion_callback")
             _reported(out, "time", "time_basis", "rmt_completion_callback")
     if fmt == "fifo_stream_hex" and source.get("time_basis") == "consumer_uptime":

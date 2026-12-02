@@ -14,8 +14,9 @@ namespace universal {
 
 class RetainedCaptureStage {
   RxCapture capture_{};
-  char boot_text_[16]{};
-  char capture_text_[64]{};
+  // Maximum ID: retained-v1: + uint32 boot + ':' + radio 0..2 + ':'
+  // + uint64 event + NUL = 46 bytes. The boot text borrows the same buffer.
+  char capture_text_[48]{};
  public:
   RetainedCaptureStage()=default;
   RetainedCaptureStage(const RetainedCaptureStage&)=delete;
@@ -24,21 +25,27 @@ class RetainedCaptureStage {
   // The legacy event sequence uniquely identifies one retained capture within
   // a boot. It is not a hardware callback count or RF transmission number.
   // Identity is device-local; never compare it across devices without scope.
-  bool begin(uint32_t boot,uint64_t event_sequence,uint8_t radio,
-             uint32_t frequency_hz,uint32_t epoch,uint64_t observed_us,
-             RxRawView raw) {
+  bool begin_identity(uint32_t boot,uint64_t event_sequence,uint8_t radio) {
     // Reconstruct in place, avoiding a multi-KiB temporary on the task stack.
     capture_.~RxCapture();
     new(&capture_) RxCapture{};
-    if(!boot || !event_sequence || !frequency_hz)return false;
-    const int bn=std::snprintf(boot_text_,sizeof(boot_text_),"%lu",static_cast<unsigned long>(boot));
+    if(!boot || !event_sequence || radio>=3)return false;
     const auto id=retained_identity(capture_text_,sizeof(capture_text_),boot,radio,event_sequence);
-    if(bn<=0 || size_t(bn)>=sizeof(boot_text_) || !id)return false;
-    capture_.identity.boot_id.set(Text(boot_text_,size_t(bn)),State::reported,"persistent_boot_sequence");
+    if(!id)return false;
+    const Text identity(capture_text_,id);
+    constexpr size_t prefix=sizeof("retained-v1:")-1;
+    const size_t separator=identity.find(':',prefix);
+    if(separator==Text::npos || separator<=prefix)return false;
+    capture_.identity.boot_id.set(identity.substr(prefix,separator-prefix),State::reported,"persistent_boot_sequence");
     capture_.identity.capture_id.set(Text(capture_text_,id),State::derived,"retained_event_identity_v1");
     capture_.identity.capture_sequence.set(event_sequence,State::derived,"retained_event_sequence");
     capture_.identity.event_sequence.set(event_sequence,State::reported,"log_store_sequence");
     capture_.identity.radio_id.set(radio,State::reported,"receiver_adapter");
+    return true;
+  }
+  bool begin(uint32_t boot,uint64_t event_sequence,uint8_t radio,
+             uint32_t frequency_hz,uint32_t epoch,uint64_t observed_us,RxRawView raw) {
+    if(!frequency_hz || !begin_identity(boot,event_sequence,radio))return false;
     capture_.identity.rx_epoch.set(epoch,State::reported,"receiver_epoch");
     capture_.rf.frequency_hz.set(frequency_hz,State::reported,"configured_receive_profile");
     capture_.time.observed_at_us.set(observed_us,State::reported,"consumer_monotonic_clock");
@@ -47,6 +54,7 @@ class RetainedCaptureStage {
     return true;
   }
   RxCapture& staging(){return capture_;}
+  const RxCapture& capture()const{return capture_;}
 };
 
 // Existing storage is deliberately a compatibility sink: it translates the
@@ -117,6 +125,7 @@ inline CaptureCheck dispatch_retained_pulses(RetainedCaptureStage& stage,
       evidence.completion_us,RxRawView::pulses(pulses,count)))
     return CaptureCheck::missing_identity;
   auto& c=stage.staging();
+  c.identity.callback_sequence.set(evidence.callback_sequence,State::reported,"rmt_completion_metadata");
   c.time.observed_at_us.set(evidence.completion_us,State::reported,"rmt_completion_callback");
   c.time.time_basis.set("rmt_completion_callback",State::reported,"receiver_adapter");
   c.rf.transport.set("gdo_rmt",State::reported,"receiver_adapter");

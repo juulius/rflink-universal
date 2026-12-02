@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from urllib.request import Request
 
 from devices import _probe_opener, local_ip, probe
@@ -156,9 +156,11 @@ def open_diagnostic_csv_stream(book, raw_path):
     if resource != 'api/logs.csv':
         raise ProxyRequestError(404, 'Only the full diagnostics CSV can be streamed')
     ip = _verified_ip(book, device_id)
-    # The ESP32 ignores export filter parameters; intentionally never forward
-    # viewer filters, URL query content, or arbitrary LAN target addresses.
+    # Only the explicit common-format option may be forwarded. The progress
+    # token, viewer filters, frozen-bench requests and arbitrary queries never are.
     target = 'http://' + ip + '/api/logs.csv'
+    if parse_qs(query, keep_blank_values=True).get('rx_schema') == ['2']:
+        target += '?rx_schema=2'
     request = Request(target, headers={'Accept': 'text/csv'},
                       method='GET')
     try:

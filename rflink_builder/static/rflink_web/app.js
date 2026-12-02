@@ -141,6 +141,8 @@ function offline(error){
 }
 function renderStatus(s){
   lastStatus=s;
+  $('log-universal-option').hidden=s.rx_capture_export_v2!==true;
+  if(s.rx_capture_export_v2!==true)$('log-universal-format').checked=false;
   nextErrorShown=false;
   renderLogCaptureDiagnostics();
   const connected=s.wifi_connected===true;
@@ -1132,6 +1134,8 @@ function exportFullCsv(event){
   const token=Array.from(data,v=>v.toString(16).padStart(2,'0')).join('');
   const downloadUrl=new URL(link.href,window.location.href);
   downloadUrl.searchParams.set('export_id',token);
+  if(lastStatus?.rx_capture_export_v2===true&&$('log-universal-format').checked)downloadUrl.searchParams.set('rx_schema','2');
+  else downloadUrl.searchParams.delete('rx_schema');
   link.href=downloadUrl.href;
   const statusUrl=new URL('api/logs/export-status',window.location.href);
   statusUrl.searchParams.set('export_id',token);

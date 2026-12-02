@@ -79,6 +79,7 @@ struct RxIdentity {
   Field<Text> profile_id;
   Field<Text> profile_revision;
   Field<uint64_t> correlation_id;
+  Field<uint64_t> callback_sequence;
 };
 
 struct RxRf {
