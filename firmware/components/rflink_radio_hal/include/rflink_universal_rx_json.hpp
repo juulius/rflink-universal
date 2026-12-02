@@ -124,8 +124,19 @@ class RxJsonWriter {
 
 // Input must have passed common finalization. Do not silently fill or
 // reinterpret missing measurements in the presentation layer.
-inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* context){
-  if(check_capture(c)!=CaptureCheck::ok || !c.raw_metadata.evidence_kind.value() ||
+struct CaptureExportInfo {
+  Field<Text> category,raw_state,reason;
+};
+// Missing RAW is a retained event observation, not an accepted acquisition.
+inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* context,
+                                   const CaptureExportInfo* info=nullptr){
+  const bool absent=c.raw.kind()==EvidenceKind::none && info &&
+    info->raw_state.value() && *info->raw_state.value()!="retained" &&
+    info->reason.value();
+  if(absent){
+    if(!c.identity.capture_id.value() || !c.identity.boot_id.value() ||
+       !c.identity.event_sequence.value() || !c.identity.radio_id.value())return false;
+  }else if(check_capture(c)!=CaptureCheck::ok || !c.raw_metadata.evidence_kind.value() ||
      !c.raw_metadata.count.value() || !c.raw_metadata.count_unit.value() ||
      (c.raw.kind()!=EvidenceKind::signed_pulses_us && !c.raw_metadata.bit_count.value()))return false;
   RxJsonWriter w(write,context);
@@ -191,7 +202,9 @@ inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* cont
   w.put("\"evidence_kind\":"); w.field(c.raw_metadata.evidence_kind,{});
   w.put(",\"original_format\":"); w.field(c.raw_metadata.original_format,{});
   w.put(",\"capture_phase\":"); w.field(c.raw_metadata.capture_phase,{});
-  w.put(",\"data\":"); w.raw(c.raw);
+  w.put(",\"data\":");
+  if(absent){w.put("{\"value\":null");w.suffix({},State::unavailable,{},*info->reason.value());}
+  else w.raw(c.raw);
   w.put(",\"count\":"); w.field(c.raw_metadata.count,{});
   w.put(",\"count_unit\":"); w.field(c.raw_metadata.count_unit,{});
   w.put(",\"bit_count\":"); w.field(c.raw_metadata.bit_count,"bits");
@@ -251,9 +264,9 @@ inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* cont
   w.put(",\"recognized_message_count\":"); w.missing({},"downstream_not_attached");
   w.put("}");
   w.put(",\"retention\":{");
-  w.put("\"category\":"); w.missing({},"downstream_not_attached");
-  w.put(",\"raw_state\":"); w.missing({},"downstream_not_attached");
-  w.put(",\"reason\":"); w.missing({},"downstream_not_attached");
+  w.put("\"category\":"); if(info)w.field(info->category,{});else w.missing({},"downstream_not_attached");
+  w.put(",\"raw_state\":"); if(info)w.field(info->raw_state,{});else w.missing({},"downstream_not_attached");
+  w.put(",\"reason\":"); if(info)w.field(info->reason,{});else w.missing({},"downstream_not_attached");
   w.put(",\"detail_link\":"); w.missing({},"downstream_not_attached");
   w.put(",\"rule_version\":"); w.missing({},"downstream_not_attached");
   w.put(",\"export_snapshot_ref\":"); w.missing({},"downstream_not_attached");
