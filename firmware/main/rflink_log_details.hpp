@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include "rflink_rx_rssi.hpp"
 
 namespace rflink {
 enum class DetailFormat : uint8_t { none=0, pulses=1, packet=2, text=3, carrier_bits=4, fifo_stream=5 };
@@ -21,14 +22,16 @@ struct FifoRawMeta {
   // Nonzero configured frequency indicates these two fields were supplied.
   uint32_t configured_frequency_hz=0;
   uint64_t observed_us=0;
+  RssiEvidence rssi{};
 };
 // Volatile storage format, independent of the driver ABI.
 struct RmtRawMeta {
   uint64_t completion_us=0;
   uint32_t epoch=0;
   uint32_t callback_sequence=0;
+  RssiEvidence rssi{};
 };
-static_assert(sizeof(RmtRawMeta)==16);
+static_assert(sizeof(RmtRawMeta)<=64);
 struct RfDetailMeta {
   uint32_t uptime_ms=0;
   uint32_t frequency_hz=0;
