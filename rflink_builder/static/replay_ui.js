@@ -180,6 +180,13 @@ function summary(slot){
     'minor'));
   }
  }
+ for(let radio=0;radio<3;radio++){
+  const q=report.rssi_insights?.[radio];
+  if(!q||!q.captures)continue;
+  el.append(make('p',(radios[radio]||'Radio '+radio)+' · RSSI '+Number(q.with_associated_rssi)+' / '+Number(q.captures)+' retained captures'+
+   (Number.isFinite(q.median_capture_peak_dbm)?' · median capture peak ≈ '+q.median_capture_peak_dbm.toFixed(1)+' dBm':' · no associated sample')+
+   ' (nominal, not a reception success rate).','minor'));
+ }
  const fifo=report.fifo_stream_insights?.summary;
  if(fifo?.windows){
   el.append(make('p','868 streaming FIFO: '+fifo.unique_windows+' retained windows · '+fifo.incomplete_windows+' incomplete · '+fifo.matching_overlap_pairs+' exact / '+fifo.conflicting_overlap_pairs+' conflicting adjacent overlaps.','minor'));
@@ -313,6 +320,14 @@ function compactReplayDiagnosis(report){
     verified_protocol:false
    }))
   },
+  rssi_insights:Object.fromEntries([0,1,2].map(radio=>{
+   const q=report.rssi_insights?.[radio]||{};
+   const dbm=v=>Number.isFinite(v)&&v>=-138&&v<=-10?v:null;
+   return [radio,{captures:safeNumber(q.captures),with_associated_rssi:safeNumber(q.with_associated_rssi),
+    without_associated_rssi:safeNumber(q.without_associated_rssi),
+    min_capture_peak_dbm:dbm(q.min_capture_peak_dbm),max_capture_peak_dbm:dbm(q.max_capture_peak_dbm),
+    median_capture_peak_dbm:dbm(q.median_capture_peak_dbm)}];
+  })),
   fifo_stream_insights:{available:report.fifo_stream_insights?.version===1,
    summary:selectCounts(report.fifo_stream_insights?.summary||{},["windows","unique_windows","complete_windows","incomplete_windows","duplicate_rows_ignored","missing_boot_windows","retained_bytes","ff_bytes","zero_bytes","adjacent_pairs","overlap_pairs","matching_overlap_pairs","conflicting_overlap_pairs","matching_overlap_bytes","conflicting_overlap_bytes","adjacent_without_overlap","unretained_gap_pairs"])},
   rf868_insights:{available:report.rf868_insights?.version===1,
