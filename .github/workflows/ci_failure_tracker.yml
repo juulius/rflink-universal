@@ -8,6 +8,8 @@ on:
 
 permissions:
   actions: read
+  contents: read
+  pull-requests: read
   issues: write
 
 concurrency:
@@ -32,7 +34,57 @@ jobs:
               core.info("Canceled or neutral run; no issue update.");
               return;
             }
-            const pr = (run.pull_requests || [])[0];
+            // A GITHUB_TOKEN asset-refresh push uses workflow_dispatch. Its
+            // pull_requests array can be empty, although this is the same PR.
+            // Resolve the current head from trusted repository metadata.
+            let pr = null;
+            const linked = (run.pull_requests || [])[0];
+            if (linked) {
+              pr = (await github.rest.pulls.get({owner, repo, pull_number: linked.number})).data;
+            } else if (run.head_branch && run.head_branch !== context.payload.repository.default_branch) {
+              const matches = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: "all", head: owner + ":" + run.head_branch, per_page: 100
+              });
+              pr = matches.find(p => p.state === "open") ||
+                matches.find(p => p.head.sha === run.head_sha) || null;
+            }
+            if (pr) {
+              if (pr.head.repo?.full_name !== owner + "/" + repo ||
+                  pr.head.sha !== run.head_sha ||
+                  (pr.state !== "open" && run.conclusion !== "success")) {
+                core.info("Superseded or closed PR result; no issue update.");
+                return;
+              }
+            } else {
+              if (!run.head_branch) return;
+              let branch;
+              try {
+                branch = (await github.rest.repos.getBranch({owner, repo, branch: run.head_branch})).data;
+              } catch (error) {
+                if (error.status === 404) {
+                  core.info("Source branch no longer exists; no issue update.");
+                  return;
+                }
+                throw error;
+              }
+              if (branch.commit.sha !== run.head_sha) {
+                core.info("Superseded branch result; no issue update.");
+                return;
+              }
+            }
+            // A success without an existing issue does not leave a version
+            // marker. Check current-head run metadata as well to prevent a
+            // delayed failure from reopening an already successful result.
+            const currentRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner, repo, workflow_id: run.workflow_id, branch: run.head_branch,
+              head_sha: run.head_sha, per_page: 100
+            });
+            if (currentRuns.some(r => ["success", "failure", "timed_out"].includes(r.conclusion) &&
+                (r.run_number > run.run_number ||
+                 (r.run_number === run.run_number && r.run_attempt > run.run_attempt)))) {
+              core.info("Newer check for this exact head exists; no issue update.");
+              return;
+            }
             const key = pr ? "pr:" + pr.number : "branch:" + (run.head_branch || "unknown");
             const sourceName = pr ? "PR #" + pr.number : (run.head_branch || "unknown");
             const marker = "<!-- rflink-ci-key:" + encodeURIComponent(key) + " -->";
