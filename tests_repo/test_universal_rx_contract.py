@@ -105,6 +105,37 @@ class UniversalRxContractTests(unittest.TestCase):
         malformed = model.normalize_legacy_capture(dict(new, rx_epoch=-1))
         self.assertIsNone(malformed["identity"]["rx_epoch"]["value"])
 
+    def test_new_retained_identity_and_fifo_observation(self):
+        for radio, original in enumerate((pulse(), pulse(1), stream())):
+            seq = original["sequence"]
+            identity = f"retained-v1:12:{radio}:{seq}"
+            source = dict(original, capture_id=identity, capture_sequence=seq,
+                          event_sequence=seq,
+                          configured_frequency_hz=868299900 if radio == 2 else original["frequency_hz"],
+                          observed_at_us=1234567,
+                          time_basis="consumer_uptime" if radio == 2 else "rmt_completion_callback")
+            if radio != 2:
+                source.update(rx_epoch=7, callback_sequence=42)
+            c = model.normalize_legacy_capture(source)
+            self.assert_shape(c)
+            self.assertEqual(c["identity"]["capture_id"]["value"], identity)
+            self.assertEqual(c["identity"]["capture_sequence"]["value"], seq)
+            self.assertEqual(c["time"]["observed_at_us"]["value"], 1234567)
+            self.assertEqual(c["rf"]["frequency_hz"]["value"], source["configured_frequency_hz"])
+            self.assertIsNone(c["time"]["start_us"]["value"])
+            self.assertIsNone(c["time"]["duration_us"]["value"])
+            self.assertIsNone(c["quality"]["rssi_last_dbm"]["value"])
+            # Same event in standalone JSON and CSV with metadata.
+            standalone = dict(source, seq=seq)
+            standalone.pop("sequence")
+            self.assertEqual(model.normalize_legacy_capture(standalone)["identity"]["capture_id"]["value"],identity)
+            corrupt = model.normalize_legacy_capture(source, {"sequence":seq+10})
+            self.assertNotEqual(corrupt["identity"]["capture_id"]["value"],identity)
+            self.assertIsNone(corrupt["identity"]["capture_sequence"]["value"])
+            old = model.normalize_legacy_capture(original)
+            self.assertTrue(old["identity"]["capture_id"]["value"].startswith("legacy-event-v1:"))
+            self.assertIsNone(old["identity"]["capture_sequence"]["value"])
+
     def test_quality_zero_and_missing_are_distinct(self):
         c = model.normalize_legacy_capture(packet(rssi_dbm=-74.5,lqi=0,frequency_offset_hz=0))
         q = c["quality"]
