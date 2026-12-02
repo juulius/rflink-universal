@@ -65,6 +65,7 @@ class RawPulseVisibility(unittest.TestCase):
             built = subprocess.run(
                 ["g++", "-std=c++17", "-O2", "-pthread", "-Wall",
                  "-Wextra", "-Werror", "-I"+str(ROOT/"firmware/main"),
+                 "-I"+str(ROOT/"firmware/components/rflink_radio_hal/include"),
                  str(ROOT/"firmware/tests/test_log_details.cpp"), "-o", exe],
                 capture_output=True, text=True, timeout=40
             )
