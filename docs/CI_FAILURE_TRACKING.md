@@ -11,7 +11,9 @@ RFLink uses two separate GitHub Actions workflows:
 - **Further failure on the same PR or branch:** the existing Issue is updated rather than creating a duplicate.
 - **Successful later build:** the open Issue for that PR or branch is closed with a link to the passing run.
 - **Cancelled runs:** no issue is opened or closed.
-- **Older results:** a late, older workflow result does not overwrite a newer result.
+- **Older results:** results from superseded commits or older completed checks for the same head are ignored, even when no issue existed at the time of the successful run.
+- **Generated source assets:** the manifest and Builder bundle refresh may push a newer PR head and dispatch source checks without a PR reference. The tracker resolves this dispatch back to its PR, so a passing refreshed head closes the original issue. An already superseded manifest failure does not open a new issue. A current failure is still reported; actual manifest verification and required CI gates remain unchanged.
+- **Closed PRs:** late failures cannot reopen issues for closed PRs. A successful current-head result can resolve an existing issue.
 
 [See the automatically reported issues](https://github.com/juulius/rflink-universal/issues).
 
