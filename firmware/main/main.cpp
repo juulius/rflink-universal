@@ -716,9 +716,11 @@ void radio_rx_task(void*) {
       // carrier-associated windows on the ordinary RX worker.
       static rflink::FifoRawCollector collector;
       rx868stream->sample_rssi();
-      auto emit=[](const rflink::FifoRawWindow& original){
-        auto w=original;
-        w.rssi=rx868stream->capture_rssi(w.epoch,w.offset,w.size);
+      auto emit=[](const rflink::FifoRawWindow& w){
+        // Exclude the retained prehistory from signal-associated samples.
+        const auto pre=w.trigger_offset>=w.offset?w.trigger_offset-w.offset:UINT64_MAX;
+        const auto rssi=rx868stream->capture_rssi(w.epoch,w.trigger_offset,
+          pre<w.size?w.size-static_cast<size_t>(pre):0);
         if(!event_logs)return;
         const auto observed_us=static_cast<uint64_t>(esp_timer_get_time());
         const auto ms=static_cast<uint32_t>(observed_us/1000); // consumer time, NOT on-air time
@@ -733,7 +735,7 @@ void radio_rx_task(void*) {
         meta.offset=w.offset;meta.trigger_offset=w.trigger_offset;
         meta.epoch=w.epoch;meta.incomplete=w.incomplete;
         meta.observed_us=observed_us;meta.configured_frequency_hz=868299900u;
-        meta.rssi=w.rssi;
+        meta.rssi=rssi;
         using namespace rflink::universal;
         if((universal_metadata || universal_workspace) && !pending433.active){
           // Prefer the shared metadata stage; the old FIFO lease is only
@@ -742,15 +744,15 @@ void radio_rx_task(void*) {
           CaptureCheck result;
           bool saved=false;
           if(universal_metadata){
-            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms,w.rssi);
+            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms,rssi);
             result=dispatch_retained_fifo(*universal_metadata,rflink::time_boot_id(),seq,
-                observed_us,w,sink);
+                observed_us,w,sink,rssi);
             saved=sink.saved;
           }else{
             RetainedCaptureWorkspace::FifoLease lease(*universal_workspace);
-            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
+            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms,rssi);
             result=dispatch_retained_fifo(lease.stage(),rflink::time_boot_id(),seq,
-                observed_us,w,sink);
+                observed_us,w,sink,rssi);
             saved=sink.saved;
           }
           if(universal_workspace)pending433_pulses=universal_workspace->pulses();
