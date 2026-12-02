@@ -125,7 +125,7 @@ class RxJsonWriter {
 // Input must have passed common finalization. Do not silently fill or
 // reinterpret missing measurements in the presentation layer.
 struct CaptureExportInfo {
-  Field<Text> category,raw_state,reason;
+  Field<Text> category,raw_state,reason,decode_state;
 };
 // Missing RAW is a retained event observation, not an accepted acquisition.
 inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* context,
@@ -152,6 +152,7 @@ inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* cont
   w.put(",\"profile_id\":"); w.field(c.identity.profile_id,{});
   w.put(",\"profile_revision\":"); w.field(c.identity.profile_revision,{});
   w.put(",\"correlation_id\":"); w.field(c.identity.correlation_id,{});
+  w.put(",\"callback_sequence\":"); w.field(c.identity.callback_sequence,{});
   w.put("}");
   w.put(",\"rf\":{");
   w.put("\"frequency_hz\":"); w.field(c.rf.frequency_hz,"Hz");
@@ -248,7 +249,7 @@ inline bool serialize_capture_json(const RxCapture& c,JsonWrite write,void* cont
   w.put(",\"filter_outcome\":"); w.field(c.integrity.filter_outcome,{});
   w.put("}");
   w.put(",\"decode\":{");
-  w.put("\"state\":"); w.missing({},"downstream_not_attached");
+  w.put("\"state\":"); if(info)w.field(info->decode_state,{});else w.missing({},"downstream_not_attached");
   w.put(",\"decoder_ids\":"); w.missing({},"downstream_not_attached");
   w.put(",\"decoder_versions\":"); w.missing({},"downstream_not_attached");
   w.put(",\"attempts\":"); w.missing({},"downstream_not_attached");
