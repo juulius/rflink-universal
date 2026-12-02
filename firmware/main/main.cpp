@@ -219,6 +219,7 @@ struct Pending433Capture {
   rflink::LogCode code=rflink::LogCode::rmt_raw_capture;
   bool overlap=false;
   rflink::RmtCaptureMeta evidence{};
+  rflink::RssiEvidence rssi{};
 };
 static Pending433Capture pending433{};
 static int32_t* pending433_pulses=nullptr; // refreshed after each FIFO lease
@@ -325,6 +326,8 @@ static void log_rmt_raw_capture(void* context,rflink::RadioId radio,
   pending433.stage=stage;pending433.count=static_cast<uint16_t>(count);
   pending433.symbols=rmt_symbols;pending433.ms=boot_uptime_ms();
   pending433.evidence=evidence;
+  const auto* receiver=index==0?ook433a:ook433b;
+  if(receiver)pending433.rssi=receiver->capture_rssi(evidence,pulses,count,stage!=2);
   if(pending433_pulses)
     std::memcpy(pending433_pulses,pulses,count*sizeof(int32_t));
 }
@@ -362,13 +365,13 @@ static void finalize_433_capture(){
     return;
   }
   constexpr uint64_t kPreFilterKey=(uint64_t(1)<<63)|(uint64_t(1)<<62);
-  const rflink::RmtRawMeta raw_meta{c.evidence.completion_us,c.evidence.epoch,c.evidence.callback_sequence};
+  const rflink::RmtRawMeta raw_meta{c.evidence.completion_us,c.evidence.epoch,c.evidence.callback_sequence,c.rssi};
   using namespace rflink::universal;
   auto& stats=universal_counts[radio];
   const uint32_t frequency=radio==0?433420000u:433920000u;
   if(universal_metadata){
     LegacyPulseDetailSink sink(*detail_logs,kPreFilterKey|seq,c.ms,noise,
-                              raw_meta.callback_sequence);
+                              raw_meta.callback_sequence,raw_meta.rssi);
     const auto started_us=static_cast<uint64_t>(esp_timer_get_time());
     const auto result=dispatch_retained_pulses(*universal_metadata,rflink::time_boot_id(),
         seq,radio,frequency,pending433_pulses,c.count,c.stage,raw_meta,sink);
@@ -712,7 +715,10 @@ void radio_rx_task(void*) {
       // The dedicated FIFO task owns acquisition. Retain only bounded,
       // carrier-associated windows on the ordinary RX worker.
       static rflink::FifoRawCollector collector;
-      auto emit=[](const rflink::FifoRawWindow& w){
+      rx868stream->sample_rssi();
+      auto emit=[](const rflink::FifoRawWindow& original){
+        auto w=original;
+        w.rssi=rx868stream->capture_rssi(w.epoch,w.offset,w.size);
         if(!event_logs)return;
         const auto observed_us=static_cast<uint64_t>(esp_timer_get_time());
         const auto ms=static_cast<uint32_t>(observed_us/1000); // consumer time, NOT on-air time
@@ -727,6 +733,7 @@ void radio_rx_task(void*) {
         meta.offset=w.offset;meta.trigger_offset=w.trigger_offset;
         meta.epoch=w.epoch;meta.incomplete=w.incomplete;
         meta.observed_us=observed_us;meta.configured_frequency_hz=868299900u;
+        meta.rssi=w.rssi;
         using namespace rflink::universal;
         if((universal_metadata || universal_workspace) && !pending433.active){
           // Prefer the shared metadata stage; the old FIFO lease is only
@@ -735,7 +742,7 @@ void radio_rx_task(void*) {
           CaptureCheck result;
           bool saved=false;
           if(universal_metadata){
-            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms);
+            LegacyFifoDetailSink sink(*detail_logs,kKey|seq,ms,w.rssi);
             result=dispatch_retained_fifo(*universal_metadata,rflink::time_boot_id(),seq,
                 observed_us,w,sink);
             saved=sink.saved;
