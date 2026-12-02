@@ -715,7 +715,6 @@ void radio_rx_task(void*) {
       // The dedicated FIFO task owns acquisition. Retain only bounded,
       // carrier-associated windows on the ordinary RX worker.
       static rflink::FifoRawCollector collector;
-      rx868stream->sample_rssi();
       auto emit=[](const rflink::FifoRawWindow& w){
         // Exclude the retained prehistory from signal-associated samples.
         const auto pre=w.trigger_offset>=w.offset?w.trigger_offset-w.offset:UINT64_MAX;

@@ -18,6 +18,7 @@ struct RssiEvidence {
 };
 struct RssiStatus {
   uint64_t samples=0,missed=0,last_us=0,max_read_us=0;
+  uint64_t eligible_samples=0,eligible_missed=0; // adapter prequalification, not capture association
   int16_t last_x2=0;
   uint32_t epoch=0;
   bool valid=false;
@@ -40,15 +41,17 @@ class RssiHistory {
   RssiStatus status_{};
  public:
   static constexpr uint64_t kIntervalUs=20000;
+  static constexpr uint64_t kIdleIntervalUs=200000;
   void reset(){
     next_=used_=0;last_attempt_=0;have_epoch_=false;status_.valid=false;
   }
-  bool due(uint64_t now,uint32_t epoch){
+  bool due(uint64_t now,uint32_t epoch,bool idle=false){
     if(!have_epoch_ || epoch!=epoch_){
       reset();epoch_=epoch;status_.epoch=epoch;have_epoch_=true;last_attempt_=now;
       return false; // allow RX/AGC settling after a known boundary
     }
-    if(now<last_attempt_ || now-last_attempt_<kIntervalUs)return false;
+    const auto interval=idle?kIdleIntervalUs:kIntervalUs;
+    if(now<last_attempt_ || now-last_attempt_<interval)return false;
     last_attempt_=now;return true;
   }
   void record(uint64_t begin,uint64_t end,uint32_t epoch,uint64_t coordinate,
@@ -58,6 +61,7 @@ class RssiHistory {
     if(valid){
       ++status_.samples;status_.last_us=end;status_.last_x2=nominal_rssi_x2(raw);status_.valid=true;
     }else ++status_.missed;
+    if(eligible){if(valid)++status_.eligible_samples;else ++status_.eligible_missed;}
     ring_[next_]={begin,end,coordinate,epoch,nominal_rssi_x2(raw),valid,eligible};
     next_=(next_+1)%ring_.size();if(used_<ring_.size())++used_;
   }

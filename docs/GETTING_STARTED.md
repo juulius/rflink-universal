@@ -305,3 +305,7 @@ New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export
 
 
 **Shifted FIFO patterns (Builder 0.6.69):** RF Replay compares informative bit patterns even when the bytes start at different bit positions or their polarity differs. It excludes known overlapping source ranges, shows search limits and reports candidates only. A matching pattern is not a decoded device, and a missing match is not proof of no reception.
+
+### Signal strength during receive testing
+
+The Experimental receiver distinguishes current channel RSSI (Received Signal Strength Indicator) from a capture-associated measurement. A capture without an eligible sample displays unknown signal strength, not the last idle reading. During board testing, export the universal diagnostics CSV after repeated known remote-control actions and compare reception, RSSI coverage and loss counters. The FIFO sampling coverage follow-up is pending hardware validation.

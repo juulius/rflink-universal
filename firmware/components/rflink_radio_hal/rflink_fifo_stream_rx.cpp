@@ -51,19 +51,22 @@ esp_err_t FifoStreamRx868::prepare_worker_locked(){
 }
 bool FifoStreamRx868::pop(FifoStreamChunk& out){
   std::lock_guard<std::mutex> lock(mutex_);
+  // Reuse the consumer's existing lock acquisition instead of competing
+  // with the deadline task for an additional try-lock before every batch.
+  sample_rssi_locked();
   return pump_.pop(out);
 }
-void FifoStreamRx868::sample_rssi(){
-  std::unique_lock<std::mutex> lock(mutex_,std::try_to_lock);
-  if(!lock.owns_lock() || !timer_running_)return;
+void FifoStreamRx868::sample_rssi_locked(){
+  if(!timer_running_)return;
   const auto st=pump_.stats();
   if(!st.listening)return;
+  const bool carrier_before=io_.carrier_high();
   const auto begin=io_.now_us();
-  if(!rssi_.due(begin,st.epoch))return;
+  // Idle telemetry is slower; preserve the 20 ms cap during carrier activity.
+  if(!rssi_.due(begin,st.epoch,!carrier_before))return;
   // Position is the accepted software stream frontier, not the exact
   // on-air byte associated with the RSSI register. No extra FIFO reads.
   const auto offset=pump_.next_offset();
-  const bool carrier_before=io_.carrier_high();
   uint8_t raw=0;
   const bool ok=io_.bus.try_read_rssi(kRadio,&raw)==ESP_OK;
   const bool carrier_after=io_.carrier_high();
