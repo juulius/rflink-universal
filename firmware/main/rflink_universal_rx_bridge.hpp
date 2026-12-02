@@ -50,6 +50,7 @@ class RetainedCaptureStage {
     return true;
   }
   RxCapture& staging(){return capture_;}
+  const RxCapture& capture()const{return capture_;}
 };
 
 // Existing storage is deliberately a compatibility sink: it translates the
@@ -120,6 +121,7 @@ inline CaptureCheck dispatch_retained_pulses(RetainedCaptureStage& stage,
       evidence.completion_us,RxRawView::pulses(pulses,count)))
     return CaptureCheck::missing_identity;
   auto& c=stage.staging();
+  c.identity.callback_sequence.set(evidence.callback_sequence,State::reported,"rmt_completion_metadata");
   c.time.observed_at_us.set(evidence.completion_us,State::reported,"rmt_completion_callback");
   c.time.time_basis.set("rmt_completion_callback",State::reported,"receiver_adapter");
   c.rf.transport.set("gdo_rmt",State::reported,"receiver_adapter");
