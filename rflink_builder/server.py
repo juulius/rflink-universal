@@ -1326,7 +1326,10 @@ def _csv_progress_key(raw_path, suffix):
         return None
     query = parse_qs(parts.query, keep_blank_values=True)
     token = query.get('export_id', [])
-    if set(query) != {'export_id'} or len(token) != 1 or not re.fullmatch(r'[0-9a-f]{24}', token[0]):
+    allowed = {'export_id'}
+    if suffix == 'api/logs.csv' and query.get('rx_schema') == ['2']:
+        allowed.add('rx_schema')
+    if set(query) != allowed or len(token) != 1 or not re.fullmatch(r'[0-9a-f]{24}', token[0]):
         return None
     return (match.group(1), token[0])
 
@@ -1485,7 +1488,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(total))
             self.send_header('Content-Disposition',
                              'attachment; filename="RFLink_Replay_Report_A.json"' if replay else
-                             'attachment; filename="RFLink_Diagnostics_Full.csv"')
+                             ('attachment; filename="RFLink_Diagnostics_Universal.csv"'
+                              if parse_qs(urlparse(self.path).query).get('rx_schema') == ['2']
+                              else 'attachment; filename="RFLink_Diagnostics_Full.csv"'))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Referrer-Policy', 'no-referrer')
