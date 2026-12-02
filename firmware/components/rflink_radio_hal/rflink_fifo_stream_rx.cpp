@@ -53,6 +53,31 @@ bool FifoStreamRx868::pop(FifoStreamChunk& out){
   std::lock_guard<std::mutex> lock(mutex_);
   return pump_.pop(out);
 }
+void FifoStreamRx868::sample_rssi(){
+  std::unique_lock<std::mutex> lock(mutex_,std::try_to_lock);
+  if(!lock.owns_lock() || !timer_running_)return;
+  const auto st=pump_.stats();
+  if(!st.listening)return;
+  const auto begin=io_.now_us();
+  if(!rssi_.due(begin,st.epoch))return;
+  // Position is the accepted software stream frontier, not the exact
+  // on-air byte associated with the RSSI register. No extra FIFO reads.
+  const auto offset=pump_.next_offset();
+  uint8_t raw=0;
+  const bool ok=io_.bus.try_read_rssi(kRadio,&raw)==ESP_OK;
+  rssi_.record(begin,io_.now_us(),st.epoch,offset,ok,raw);
+}
+RssiEvidence FifoStreamRx868::capture_rssi(uint32_t epoch,uint64_t offset,size_t n)const{
+  std::unique_lock<std::mutex> lock(mutex_,std::try_to_lock);
+  if(!lock.owns_lock()){
+    RssiEvidence e{};e.association=RssiAssociation::fifo_service_coordinate;return e;
+  }
+  return rssi_.fifo(epoch,offset,n);
+}
+RssiStatus FifoStreamRx868::rssi_status()const{
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto s=rssi_.status();if(!pump_.stats().listening)s.valid=false;return s;
+}
 FifoStreamStats FifoStreamRx868::stats() const{
   std::lock_guard<std::mutex> lock(mutex_);
   auto s=pump_.stats();
@@ -103,11 +128,12 @@ esp_err_t FifoStreamRx868::start(const RfProfile& profile){
   // an immediate wake. Failure leaves the pump stopped and modem IDLE.
   e=esp_timer_start_periodic(timer_,1000);
   if(e!=ESP_OK){(void)io_.bus.strobe(kRadio,0x36);return e;}
-  pump_.start();timer_running_=true;return ESP_OK;
+  rssi_.reset();pump_.start();timer_running_=true;return ESP_OK;
 }
 esp_err_t FifoStreamRx868::stop(){
   // Leave any unverified hardware tail behind; the next epoch is explicit.
   std::lock_guard<std::mutex> lock(mutex_);
+  rssi_.reset();
   pump_.stop(); // Stops all future SPI reads even if a wake is pending.
   esp_err_t timer_error=ESP_OK;
   if(timer_running_){
