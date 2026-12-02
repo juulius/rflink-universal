@@ -28,7 +28,7 @@ class RssiHistory {
     uint64_t begin,end,coordinate;
     uint32_t epoch;
     int16_t x2;
-    bool valid;
+    bool valid,eligible;
   };
   std::array<Sample,16> ring_{};
   size_t next_=0,used_=0;
@@ -50,13 +50,13 @@ class RssiHistory {
     last_attempt_=now;return true;
   }
   void record(uint64_t begin,uint64_t end,uint32_t epoch,uint64_t coordinate,
-              bool valid,uint8_t raw){
+              bool valid,uint8_t raw,bool eligible=true){
     if(end<begin || !have_epoch_ || epoch!=epoch_)return;
     status_.max_read_us=std::max(status_.max_read_us,end-begin);
     if(valid){
       ++status_.samples;status_.last_us=end;status_.last_x2=nominal_rssi_x2(raw);status_.valid=true;
     }else ++status_.missed;
-    ring_[next_]={begin,end,coordinate,epoch,nominal_rssi_x2(raw),valid};
+    ring_[next_]={begin,end,coordinate,epoch,nominal_rssi_x2(raw),valid,eligible};
     next_=(next_+1)%ring_.size();if(used_<ring_.size())++used_;
   }
   RssiStatus status()const{return status_;}
@@ -87,7 +87,7 @@ class RssiHistory {
   }
   RssiEvidence fifo(uint32_t epoch,uint64_t offset,size_t n)const{
     return collect(epoch,RssiAssociation::fifo_service_coordinate,[&](const Sample& s){
-      return s.coordinate>=offset && s.coordinate-offset<n;
+      return s.eligible && s.coordinate>=offset && s.coordinate-offset<n;
     });
   }
 };
