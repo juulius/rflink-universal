@@ -14,10 +14,12 @@ struct RssiEvidence {
   int16_t min_x2=0,max_x2=0,last_x2=0;
   uint16_t count=0,missed=0;
   RssiAssociation association=RssiAssociation::none;
+  bool lookup_unavailable=false;
 };
 struct RssiStatus {
   uint64_t samples=0,missed=0,last_us=0,max_read_us=0;
   int16_t last_x2=0;
+  uint32_t epoch=0;
   bool valid=false;
 };
 inline int16_t nominal_rssi_x2(uint8_t raw){
@@ -43,7 +45,7 @@ class RssiHistory {
   }
   bool due(uint64_t now,uint32_t epoch){
     if(!have_epoch_ || epoch!=epoch_){
-      reset();epoch_=epoch;have_epoch_=true;last_attempt_=now;
+      reset();epoch_=epoch;status_.epoch=epoch;have_epoch_=true;last_attempt_=now;
       return false; // allow RX/AGC settling after a known boundary
     }
     if(now<last_attempt_ || now-last_attempt_<kIntervalUs)return false;
