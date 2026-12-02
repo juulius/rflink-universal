@@ -63,9 +63,11 @@ void FifoStreamRx868::sample_rssi(){
   // Position is the accepted software stream frontier, not the exact
   // on-air byte associated with the RSSI register. No extra FIFO reads.
   const auto offset=pump_.next_offset();
+  const bool carrier_before=io_.carrier_high();
   uint8_t raw=0;
   const bool ok=io_.bus.try_read_rssi(kRadio,&raw)==ESP_OK;
-  rssi_.record(begin,io_.now_us(),st.epoch,offset,ok,raw);
+  const bool carrier_after=io_.carrier_high();
+  rssi_.record(begin,io_.now_us(),st.epoch,offset,ok,raw,carrier_before && carrier_after);
 }
 RssiEvidence FifoStreamRx868::capture_rssi(uint32_t epoch,uint64_t offset,size_t n)const{
   std::unique_lock<std::mutex> lock(mutex_,std::try_to_lock);
