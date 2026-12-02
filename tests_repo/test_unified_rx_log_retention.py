@@ -95,7 +95,7 @@ class UnifiedRxRetention(unittest.TestCase):
             binary=Path(temp)/"test"
             source.write_text(CPP)
             build=subprocess.run(["g++","-std=c++17","-pthread","-Wall","-Wextra",
-                                  "-Werror","-I"+str(MAIN),str(source),"-o",str(binary)],
+                                  "-Werror","-I"+str(MAIN),"-I"+str(MAIN.parent/"components/rflink_radio_hal/include"),str(source),"-o",str(binary)],
                                   capture_output=True,text=True,timeout=45)
             self.assertEqual(build.returncode,0,build.stderr)
             ran=subprocess.run([str(binary)],capture_output=True,text=True,timeout=20)
