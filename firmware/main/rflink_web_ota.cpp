@@ -595,6 +595,9 @@ static std::string status_snapshot_json(){
       std::to_string(dc.acurite_609txc_messages)+
       ",\"fineoffset_wh2\":"+
       std::to_string(dc.fineoffset_wh2_messages)+"}";
+    snapshot+=",\"decoder_input\":{\"captures\":"+std::to_string(dc.capture_inputs)+
+      ",\"stream_windows\":"+std::to_string(dc.stream_inputs)+
+      ",\"unsupported_inputs\":"+std::to_string(dc.unsupported_inputs)+"}";
     const auto sample_now=static_cast<uint64_t>(esp_timer_get_time());
     snapshot+=",\"rx_rssi\":["+
       rssi_status_json(0,radio_ready && ook_stats_a,a.listening,a.rx_epoch,

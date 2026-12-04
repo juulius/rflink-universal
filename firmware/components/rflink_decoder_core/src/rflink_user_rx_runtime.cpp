@@ -17,14 +17,12 @@ bool UserRxRuntime::install(const UserLibrary& library,std::string& error) {
     if(!user_vm::identifier(decoder.id) ||
        decoder.id.rfind("user_",0)!=0 ||
        !seen.insert(decoder.id).second ||
-       decoder.radio>2 ||
-       ((decoder.radio==2)!=(decoder.kind==FrameKind::PACKET)) ||
+       user_input_config(decoder.radio,decoder.kind==FrameKind::PACKET).kind==universal::EvidenceKind::none ||
        (decoder.kind!=FrameKind::RAW && decoder.kind!=FrameKind::PACKET)) {
       error="Invalid active user decoder metadata";return false;
     }
     Rule next{};
-    next.radio=decoder.radio;
-    next.kind=decoder.kind;
+    next.input=user_input_config(decoder.radio,decoder.kind==FrameKind::PACKET);
     next.protocol=decoder.id;
     if(!user_vm::compile(decoder.rx_source,user_vm::Mode::RX,next.rx,error))
       return false;
@@ -39,12 +37,12 @@ bool UserRxRuntime::install(const UserLibrary& library,std::string& error) {
   return true;
 }
 
-UserRxOutcome UserRxRuntime::evaluate(const RFFrame& frame,DecodeResult& result) const {
+UserRxOutcome UserRxRuntime::evaluate(const universal::RxCapture& capture,const RFFrame& frame,DecodeResult& result) const {
   result=DecodeResult{};
   unsigned matches=0;
   DecodeResult only{};
   for(const auto& rule:rules_) {
-    if(rule.radio!=frame.channel || rule.kind!=frame.kind)continue;
+    if(!rule.input.accepts(capture))continue;
     DecodeResult candidate;
     std::string why;
     if(!user_vm::receive(rule.rx,rule.protocol,frame,candidate,why) ||
@@ -61,43 +59,25 @@ UserRxOutcome UserRxRuntime::evaluate(const RFFrame& frame,DecodeResult& result)
   return UserRxOutcome::none;
 }
 
-UserRxOutcome UserRxRuntime::match_raw(uint8_t radio,uint32_t frequency_hz,
-                                      const int32_t* data,size_t count,
-                                      DecodeResult& result) const {
+UserRxOutcome UserRxRuntime::match_capture(const universal::RxCapture& capture,
+                                            DecodeResult& result) const {
   result=DecodeResult{};
-  if(!data || count<2 || count>512 ||
-     !((radio==0 && frequency_hz==433420000u) ||
-       (radio==1 && frequency_hz==433920000u)))
-    return UserRxOutcome::none;
   if(!std::any_of(rules_.begin(),rules_.end(),
-       [radio](const Rule& rule){return rule.radio==radio && rule.kind==FrameKind::RAW;}))
+      [&capture](const Rule& rule){return rule.input.accepts(capture);}))
     return UserRxOutcome::none;
-  std::vector<int32_t> samples(data,data+count);
+  // A matched configuration establishes the bounded type, count, radio and
+  // frequency before the interpreter owns any copy. Same VM/result for both.
   RFFrame frame{};
-  frame.kind=FrameKind::RAW;
-  frame.channel=radio;
-  frame.frequency_hz=frequency_hz;
-  frame.raw=&samples;
-  return evaluate(frame,result);
-}
-
-UserRxOutcome UserRxRuntime::match_packet(uint8_t radio,uint32_t frequency_hz,
-                                         const uint8_t* data,size_t count,
-                                         DecodeResult& result) const {
-  result=DecodeResult{};
-  if(!data || radio!=2 || frequency_hz<868200000u ||
-     frequency_hz>868400000u || count!=63)
-    return UserRxOutcome::none;
-  if(!std::any_of(rules_.begin(),rules_.end(),
-       [](const Rule& rule){return rule.radio==2 && rule.kind==FrameKind::PACKET;}))
-    return UserRxOutcome::none;
-  std::vector<uint8_t> bytes(data,data+count);
-  RFFrame frame{};
-  frame.kind=FrameKind::PACKET;
-  frame.channel=radio;
-  frame.frequency_hz=frequency_hz;
-  frame.packet=&bytes;
-  return evaluate(frame,result);
+  frame.channel=static_cast<uint8_t>(*capture.identity.radio_id.value());
+  frame.frequency_hz=static_cast<uint32_t>(*capture.rf.frequency_hz.value());
+  if(capture.raw.kind()==universal::EvidenceKind::signed_pulses_us){
+    std::vector<int32_t> samples(capture.raw.pulses(),capture.raw.pulses()+capture.raw.count());
+    frame.kind=FrameKind::RAW;frame.raw=&samples;
+    return evaluate(capture,frame,result);
+  }
+  std::vector<uint8_t> bytes(capture.raw.bytes(),capture.raw.bytes()+capture.raw.count());
+  frame.kind=FrameKind::PACKET;frame.packet=&bytes;
+  return evaluate(capture,frame,result);
 }
 
 } // namespace rflink

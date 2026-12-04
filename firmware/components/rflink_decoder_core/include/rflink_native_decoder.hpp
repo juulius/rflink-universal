@@ -8,10 +8,12 @@
 #include "rflink_raw_capture.hpp"
 #include "rflink_user_rx_runtime.hpp"
 #include "rflink_433_doorbell_rx.hpp"
+#include "rflink_decoder_input.hpp"
 namespace rflink {
 enum class RecognizedProtocol : uint8_t { none, itho_rft, ramses_ii, acurite_609txc, fineoffset_wh2 };
 struct DecodeCounters {
  uint32_t packet_inputs=0;
+ uint32_t capture_inputs=0,stream_inputs=0,unsupported_inputs=0;
  uint32_t pulse_inputs_43342=0;
  uint32_t pulse_inputs_43392=0;
  uint32_t itho_messages=0;
@@ -44,15 +46,10 @@ struct RxRecentEvent {
  bool overlapping=false;
 };
 constexpr size_t kRecentEventCapacity=32;
-class NativeDecoder final : public RxFrameSink {
+class NativeDecoder final : public RxCaptureAdapter {
 public:
- void on_packet(RadioId radio, uint32_t frequency_hz,
-                const uint8_t* bytes, size_t count) override;
- void on_packet_with_metadata(RadioId radio,uint32_t frequency_hz,
-                const uint8_t* bytes,size_t count,
-                const RxPacketMetadata& quality) override;
- void on_pulses(RadioId radio, uint32_t frequency_hz,
-                const int32_t* durations_us, size_t count) override;
+ // The only decoder entry point; legacy driver callbacks are adapters.
+ void on_capture(const universal::RxCapture& capture) override;
  DecodeCounters snapshot() const;
  // Setup-only calls; must run BEFORE starting any RX worker.
  bool install_user_library(const UserLibrary& library,std::string& error);
@@ -81,15 +78,19 @@ public:
  // Returns the most recent events, ordered oldest to newest, bounded by capacity.
  size_t recent_events(RxRecentEvent* out,size_t max_count) const;
 private:
- bool try_user_packet(RadioId radio,uint32_t frequency_hz,
-                      const uint8_t* bytes,size_t count,
-                      const RxPacketMetadata& quality);
+ void decode_packet(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz,
+                    const RxPacketMetadata& quality);
+ void decode_pulses(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz);
+ bool try_user_packet(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz,
+                      const uint8_t* bytes,size_t count,const RxPacketMetadata& quality);
  void record_event(RadioId radio,EventKind kind,size_t count,uint16_t command=0,
                    bool overlapping=false,const int32_t* pulses=nullptr,
                    const uint8_t* packet=nullptr,uint32_t frequency_hz=0,
                    const RxPacketMetadata* quality=nullptr);
  UserRxRuntime user_runtime_{};
- doorbell433::RepeatObservation doorbell_repeat_{}; // ordinary 433.92 RX worker only
+ std::array<doorbell433::RepeatObservation,3> doorbell_repeat_{};
+ std::array<uint64_t,3> doorbell_epoch_{};
+ std::array<bool,3> doorbell_epoch_known_{};
  std::atomic<uint8_t> user_library_storage_state_{255};
  std::atomic<uint8_t> user_decoders_enabled_{0};
  std::atomic<uint32_t> user_matches_{0},user_ambiguous_{0};
@@ -104,6 +105,7 @@ private:
  size_t event_used_=0;
  std::atomic<UptimeProvider> uptime_provider_{nullptr};
  std::atomic<uint32_t> packet_inputs_{0}, pulses_a_{0}, pulses_b_{0};
+ std::atomic<uint32_t> capture_inputs_{0},stream_inputs_{0},unsupported_inputs_{0};
  std::atomic<uint32_t> acurite_{0}, fineoffset_{0};
  std::atomic<uint32_t> itho_{0}, ramses_{0}, unknown_{0}, unknown_prefix_{0},
    unknown_decode_{0}, rejected_{0}, overlap_{0};

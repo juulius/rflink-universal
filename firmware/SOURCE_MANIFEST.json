@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "8f23244f3191",
+  "source_fingerprint": "34b1a6a1a399",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -55,14 +55,19 @@
       "sha256": "2d87a0f7e2eafc46256f0e9b7b5422be6f23ef61e468f534040404f7ea29c5e0"
     },
     {
+      "path": "components/rflink_decoder_core/include/rflink_decoder_input.hpp",
+      "bytes": 2564,
+      "sha256": "88b50f4c331d569b993b2ef373c354b627283c33d14dc6ddd85dd50b45162dd1"
+    },
+    {
       "path": "components/rflink_decoder_core/include/rflink_itho_codec.hpp",
       "bytes": 1484,
       "sha256": "faa2eacee99e05ed4120bcea23345640eb1f209c91983ae66b1f97c8203aa09d"
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_native_decoder.hpp",
-      "bytes": 5492,
-      "sha256": "dbffcbcf8f8857c29a59307b97c20ac77eede9bdd70d08c1e4ea74e8191e8064"
+      "bytes": 5724,
+      "sha256": "b97efef0b0f450d4a68f27924545e3d969f503f38b04e33f03d0235bd238653f"
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_ramses_codec.hpp",
@@ -96,8 +101,8 @@
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_user_rx_runtime.hpp",
-      "bytes": 1584,
-      "sha256": "3768ed93c9905b851ccacfd24e8fdca1e8327e8c5fd59a873bf14eec1c7614e4"
+      "bytes": 1356,
+      "sha256": "4158f66ce725d6ff70096821577b75c0c5bd09062d7d04739d042c651bb6b5e0"
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_user_vm.hpp",
@@ -111,8 +116,8 @@
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_native_decoder.cpp",
-      "bytes": 10599,
-      "sha256": "3ea76342e41b89509859f82eae1b17750cda7e4e58b77136343cb282c2e2544c"
+      "bytes": 12546,
+      "sha256": "ea6cee079f7a8d005b91934e33ed9b170574f5986c9b2dbefefce6ef2b2329e4"
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_ramses_codec.cpp",
@@ -141,8 +146,8 @@
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_user_rx_runtime.cpp",
-      "bytes": 3705,
-      "sha256": "0a3fbd6e378a630a7ed849df362826d45089a8d6063362b9e796c8607b096de4"
+      "bytes": 3320,
+      "sha256": "1fb8f1306f8184d88d3b52fa7acff3a1675354322b468f59944af54241c41e63"
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_user_vm.cpp",
@@ -266,8 +271,8 @@
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rx_sink.hpp",
-      "bytes": 1290,
-      "sha256": "23c831fef3302773ec62c1ff71fe89724fe89582d1f36d6b5a6f92ae7a550036"
+      "bytes": 3728,
+      "sha256": "616838cdb461e3cd7424975a81e505ef471b5692f7ec1efd99fa7c770b451e6f"
     },
     {
       "path": "components/rflink_radio_hal/include/rflink_rx_watchdog.hpp",
@@ -421,8 +426,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 63122,
-      "sha256": "85f5b4c0bf03db87a2fb94eeafb049f7f44e96052f12cb5c5563e1ac7b4b8e56"
+      "bytes": 64628,
+      "sha256": "8846ce666def4213b19ac3e0f09d5821181711614d99629980011c6cdb9b50dc"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -576,8 +581,8 @@
     },
     {
       "path": "main/rflink_universal_rx_bridge.hpp",
-      "bytes": 10792,
-      "sha256": "8837a8f3d2fe946739b34cb63e3e3e0a5590ddbb5f7a15a239b8c86718da5360"
+      "bytes": 11297,
+      "sha256": "c4712a6e7e56f2c6ee6fe776039304aecd509128b4114ec323b917833b0ccd50"
     },
     {
       "path": "main/rflink_universal_rx_budget.hpp",
@@ -591,8 +596,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 150657,
-      "sha256": "faea8c113ce1a3555a084186c7247859d026cecd5f08b727d84b32dd29ce5ae3"
+      "bytes": 150881,
+      "sha256": "aac178c147c134dad5b844fe17b2db0201a10b6ecfaed7bf910bd04ba31c7012"
     },
     {
       "path": "main/rflink_web_ota.hpp",
@@ -921,8 +926,8 @@
     },
     {
       "path": "tests/test_native_decode.cpp",
-      "bytes": 9295,
-      "sha256": "7b3969f9b4fba5fba6bbc0f63fe81c1ceb10879467c1b234958731efb4d354e6"
+      "bytes": 10711,
+      "sha256": "ba031f059af30dec209cc377ee407cd61b4be9ef9f45c485e47d19b6db348cd2"
     },
     {
       "path": "tests/test_native_rmt_filter.cpp",
