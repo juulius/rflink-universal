@@ -1,4 +1,4 @@
-"""Guard the bench-only synchronous RX route and the unchanged normal build.
+"""Guard remaining historical sync components until their approved retirement.
 
 This is a source-contract test. Native C++ manager handover scenarios are
 exercised separately by firmware/tests/test_sync_manager.cpp in TEST_HOST.sh.
@@ -12,7 +12,7 @@ HAL=ROOT/"firmware/components/rflink_radio_hal"
 MAIN=ROOT/"firmware/main"
 
 class FixedSyncBenchRouting(unittest.TestCase):
-    def test_experimental_boot_selects_stream_and_rc_stable_keep_fifo(self):
+    def test_current_release_routing_and_status(self):
         cmake=(MAIN/"CMakeLists.txt").read_text()
         main=(MAIN/"main.cpp").read_text()
         self.assertIn("option(RFLINK_ENABLE_STREAM_868",cmake)
@@ -21,25 +21,23 @@ class FixedSyncBenchRouting(unittest.TestCase):
         self.assertIn('RFLINK_RELEASE_TAG',cmake)
         self.assertIn("RFLINK_ENABLE_STREAM_868=1",cmake)
         self.assertIn("use a clean build directory",cmake)
-        self.assertIn("#define RFLINK_ENABLE_SYNC_868_BENCH 0",main)
-        self.assertIn("#if RFLINK_ENABLE_SYNC_868_BENCH",main)
+        # Release-mode rejection is exercised by actual CMake configuration
+        # in test_sync_868_channel_selection.py, not by requiring old code.
+        self.assertNotIn("#define RFLINK_ENABLE_SYNC_868_BENCH 1",main)
         self.assertIn("#else\n  // RC/Stable builds intentionally retain",main)
         self.assertIn(
             "start_receive(rflink::RadioId::rf86830,rflink::RfProfileId::itho_868_packet)",
             main)
-        self.assertIn("RfProfileId::sync_868_bench",main)
-        self.assertIn("if(rx868sync)rx868sync->poll_once()",main)
         self.assertIn("else if(rx868)rx868->poll_once()",main)
         self.assertIn("const bool listening=receiver_listening(radio);",main)
         self.assertNotIn("i==1 ? rmt_b.stats().listening : packet_rx.stats().listening",main)
         web=(MAIN/"rflink_web_ota.cpp").read_text()
-        self.assertIn("current_868_listening=sync_bench_provider->stats().listening",web)
-        self.assertIn("rx868_sync_mode",web)
-        self.assertIn('(sync_868_build || stream_868_build)?"false":"true"',web)
+        # The old live sync diagnostics are not a required product feature.
+        self.assertIn("current_868_listening",web)
         self.assertNotIn("RFLINK_ENABLE_SYNC_868_BENCH=1",(
             ROOT/"rflink_builder/server.py").read_text())
 
-    def test_manager_routes_and_restores_same_868_transport(self):
+    def test_remaining_historical_manager_routes_and_restores_same_868_transport(self):
         manager=(HAL/"rflink_radio_manager.cpp").read_text()
         header=(HAL/"include/rflink_radio_manager.hpp").read_text()
         for term in (

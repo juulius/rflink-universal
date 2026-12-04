@@ -14,6 +14,7 @@ from pathlib import Path
 
 SAFE_FILES = {
     ".gitignore", "AGENTS.md", "README.md", "repository.yaml",
+    ".github/copilot-instructions.md",
     ".github/workflows/ci_failure_tracker.yml",
     ".github/workflows/prepare_builder_image.yml",
     ".github/workflows/refresh_firmware_bundle.yml",

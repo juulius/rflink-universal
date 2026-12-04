@@ -35,7 +35,7 @@ class Sync868ChannelSelection(unittest.TestCase):
             + selection
         )
 
-    def configure(self, tag=None, *, explicit=None, build="out", expected=True):
+    def configure(self, tag=None, *, explicit=None, sync=None, build="out", expected=True):
         env = dict(os.environ)
         env.pop("RFLINK_RELEASE_TAG", None)
         if tag is not None:
@@ -43,6 +43,8 @@ class Sync868ChannelSelection(unittest.TestCase):
         cmd = ["cmake", "-S", str(self.root), "-B", str(self.root/build)]
         if explicit is not None:
             cmd.append("-DRFLINK_ENABLE_STREAM_868=" + explicit)
+        if sync is not None:
+            cmd.append("-DRFLINK_ENABLE_SYNC_868_BENCH=" + sync)
         result = subprocess.run(cmd, capture_output=True, text=True, env=env,
                                 timeout=35, check=False)
         if expected:
@@ -72,6 +74,12 @@ class Sync868ChannelSelection(unittest.TestCase):
         self.configure("firmware/v0.7.0-rc.2", build="same", expected=False)
         self.configure("firmware/v0.7.0-rc.3", build="fresh")
         self.configure("firmware/v0.7.0-exp.6", build="fresh", expected=False)
+
+    def test_retired_live_sync_cannot_be_enabled_in_release_channels(self):
+        self.configure(sync="ON", build="syncmain", expected=False)
+        self.configure("firmware/v0.7.0-exp.5", sync="ON", build="syncexp", expected=False)
+        self.configure("firmware/v0.7.0-rc.2", sync="ON", build="syncrc", expected=False)
+        self.configure("firmware/v0.7.0", sync="ON", build="syncstable", expected=False)
 
     def test_explicit_conflicting_flag_fails_closed(self):
         self.configure("firmware/v0.7.0-exp.5", explicit="OFF",

@@ -55,4 +55,4 @@ Inventory is source-level, not a full linker reachability proof. See `firmware/c
 
 ## Project management
 
-#289 and #290 supersede draft #265's standalone 433 RSSI proposal; do not merge the draft. Issue #163 is historical planning, superseded by this roadmap while its useful acceptance rules remain. Close stale work with a link to the replacement, not by erasing discussion. Review every proposed change against [AGENTS.md](../AGENTS.md). Update the short status and active milestone, not an ever-growing chronological log.
+#289 and #290 superseded #265; the draft was closed without merging. Historical planning issue #163 was closed after #291, with links to the replacement roadmap. The final bounded CI cleanup consolidates duplicate Experimental builds without removing regression gates. Resume labeled device tests after this check; no further generic cleanup phase. Review every proposed change against [AGENTS.md](../AGENTS.md). Update the short status and active milestone, not an ever-growing chronological log.
