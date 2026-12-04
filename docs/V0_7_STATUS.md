@@ -42,6 +42,10 @@ The private full diagnostics export covers 137307.748 s (38 h 8 min), boot-local
 
 The older short build 87 export had 0/25 associated samples; the longer run establishes nonzero association on all three radios, not a fully broken association pipeline. Opportunistic read failures are not equivalent to transport failures. No independently labeled actions or sensitivity measurement; a clean retained export does not prove complete on-air reception. No new unexpected reset in this boot; older crash history is from a different firmware image. The 72 h target and the #290 board comparison remain open. No private payload, identifier, or exact action time is published.
 
+## Doorbell protocol increment — source pending CI
+
+Build 88 private export provides a time-correlated 433.92 MHz burst with ten consistent 32-bit PWM candidates; independent device identity is not proven. Implement native RX-only Byron SX (legacy v0.6.6 protocol) and Doorbell32 timing decoders in the existing worker. Exact frame lengths, polarity and timing are required; a short same-code repeat is reported separately from a single match. The synthetic RMT idle tail is not measured RF guard timing. Both remain protocol candidates (not verified messages or saved devices), use the existing RAW retention and universal export, and never publish private codes in ordinary logs. No TX, new transport, filter or buffer change. Synthetic tests cover both formats and rejection. Board validation and generated assets/CI pending.
+
 ## Next gate
 
 Do not restart the architecture. Test the #290 firmware with labeled transmissions and the existing Analyzer, then finish the first RX-only device slice. Deferred retirement and release targets are in the [active roadmap](RX_LOGGING_ROADMAP.md). v0.6.6 remains a reference, not a runtime dependency. No new firmware build or physical test is claimed by this documentation cleanup.

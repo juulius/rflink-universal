@@ -136,5 +136,35 @@ int main(){
          weather433::Protocol::none);
   assert(weather433::decode(noise.data(),noise.size(),868299900).protocol==
          weather433::Protocol::none);
+  // Synthetic, unrelated-to-user fixed values: independent protocol fixtures.
+  std::vector<int32_t> byron{333};
+  for(int b=11;b>=0;--b){const bool one=(0xA52u>>b)&1u;byron.push_back(one?-666:-333);byron.push_back(one?333:666);}
+  byron.push_back(-5000);
+  const auto bx=doorbell433::decode(byron.data(),byron.size(),433920000);
+  assert(bx.protocol==doorbell433::Protocol::byron_sx && bx.bits==0xA52u);
+  std::vector<int32_t> bell;
+  for(int b=31;b>=0;--b){const bool one=(0x12345678u>>b)&1u;bell.push_back(one?1425:425);bell.push_back(one?-600:-1600);}
+  bell.push_back(425);
+  const auto dx=doorbell433::decode(bell.data(),bell.size(),433920000);
+  assert(dx.protocol==doorbell433::Protocol::doorbell32 && dx.bits==0x12345678u);
+  bell.push_back(-5000);
+  assert(doorbell433::decode(bell.data(),bell.size(),433920000).bits==dx.bits);
+  assert(doorbell433::decode(bell.data(),bell.size(),433420000).protocol==doorbell433::Protocol::none);
+  assert(doorbell433::decode(bell.data(),bell.size()-2,433920000).protocol==doorbell433::Protocol::none);
+  auto bad_bell=bell;bad_bell[2]=10;
+  assert(doorbell433::decode(bad_bell.data(),bad_bell.size(),433920000).protocol==doorbell433::Protocol::none);
+  doorbell433::RepeatObservation repeats;
+  assert(!repeats.observe(dx,100,true));
+  assert(repeats.observe(dx,170,true));
+  assert(!repeats.observe(dx,500,true));
+  assert(!repeats.observe(bx,570,true));
+  assert(!repeats.observe(bx,580,false));
+  assert(!repeats.observe(bx,590,true));
+  d.on_pulses(RadioId::rf43392,433920000,bell.data(),bell.size());
+  used=d.recent_events(events,32);
+  assert(events[used-1].kind==EventKind::doorbell32_candidate && events[used-1].command==0);
+  d.on_pulses(RadioId::rf43392,433920000,byron.data(),byron.size());
+  used=d.recent_events(events,32);
+  assert(events[used-1].kind==EventKind::byron_sx_candidate);
   puts("PASS native RX decoder: Itho/RAMSES, checksum-protected WH2/Acurite receive-only, rejection paths");
 }

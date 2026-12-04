@@ -7,6 +7,7 @@
 #include "rflink_rx_sink.hpp"
 #include "rflink_raw_capture.hpp"
 #include "rflink_user_rx_runtime.hpp"
+#include "rflink_433_doorbell_rx.hpp"
 namespace rflink {
 enum class RecognizedProtocol : uint8_t { none, itho_rft, ramses_ii, acurite_609txc, fineoffset_wh2 };
 struct DecodeCounters {
@@ -32,7 +33,7 @@ struct DecodeCounters {
 };
 // Diagnostic records intentionally omit RF payloads, device IDs and rolling codes.
 // All callbacks run in the worker; API reads occur from the HTTP task.
-enum class EventKind : uint8_t { raw_pulses, unknown_packet, itho, ramses, user_match, user_ambiguous, acurite_609txc, fineoffset_wh2 };
+enum class EventKind : uint8_t { raw_pulses, unknown_packet, itho, ramses, user_match, user_ambiguous, acurite_609txc, fineoffset_wh2, byron_sx_candidate, doorbell32_candidate };
 struct RxRecentEvent {
  uint32_t sequence=0;
  uint32_t uptime_ms=0;
@@ -88,6 +89,7 @@ private:
                    const uint8_t* packet=nullptr,uint32_t frequency_hz=0,
                    const RxPacketMetadata* quality=nullptr);
  UserRxRuntime user_runtime_{};
+ doorbell433::RepeatObservation doorbell_repeat_{}; // ordinary 433.92 RX worker only
  std::atomic<uint8_t> user_library_storage_state_{255};
  std::atomic<uint8_t> user_decoders_enabled_{0};
  std::atomic<uint32_t> user_matches_{0},user_ambiguous_{0};

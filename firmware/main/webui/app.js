@@ -425,6 +425,7 @@ function readableWebActionValue(e){
   return '';
 }
 function logDetails(e){
+  if(e.code===60||e.code===61)return fmt(e.count)+' pulses · '+(e.value===1?'Repeated matching code':'Single timing match')+' · device unverified';
   if(e.code===5)return String(e.count??0)+' RF units · RX recipe matched (not an enrolled device)';
   if(e.code===6)return String(e.count??0)+' RF units · multiple user recipes matched; no device chosen';
   if(e.code===2)return String(e.count??0)+' bytes · '+
@@ -523,7 +524,7 @@ function localTimestamp(epochMs){
 function logMetadataFields(e){
   const code=Number(e.code);
   const unified=Number(e.radio)<2&&!!(Number(e.flags)&128);
-  const isRx=code>=1&&code<=8, isSyncCandidate=code===52||code===53,
+  const isRx=(code>=1&&code<=8)||code===60||code===61, isSyncCandidate=code===52||code===53,
     isTx=code>=30&&code<=34;
   const severity=['Info','Warning','Error'][e.severity]||'Unknown';
   const fields=[
@@ -571,8 +572,8 @@ function logMetadataFields(e){
     fields.push(['Raw capture','No direct capture link; inspect separate RAW candidate rows or a manual frozen capture']);
     fields.push(['Device action','None; automatic control/learning remains disabled']);
   }else if(isRx){
-    fields.push([(code===1 || (code>=5&&code<=8&&Number(e.radio)<2))?'Pulse count':'Packet length',
-      String(e.count??'—')+((code===1 || (code>=5&&code<=8&&Number(e.radio)<2))?' pulses':' bytes')]);
+    fields.push([(code===1 || code===60 || code===61 || (code>=5&&code<=8&&Number(e.radio)<2))?'Pulse count':'Packet length',
+      String(e.count??'—')+((code===1 || code===60 || code===61 || (code>=5&&code<=8&&Number(e.radio)<2))?' pulses':' bytes')]);
     if(code===4){
       fields.push(['Protocol','RAMSES-II']);
       fields.push(['Command',Number.isInteger(e.value)&&e.value>0?
@@ -582,6 +583,10 @@ function logMetadataFields(e){
       fields.push(['Recognition',code===5?'A user RX recipe matched':'Multiple user RX recipes matched']);
       fields.push(['Device status','Not enrolled; RX only; no RF TX authorization']);
       fields.push(['Decision',code===6?'Ambiguous: no device selected':'Recipe accepted; no unique device claim']);
+    }else if(code===60||code===61){
+      fields.push(['Protocol candidate',code===60?'Byron SX':'Doorbell32']);
+      fields.push(['Recognition',e.value===1?'Repeated matching code':'Single timing match']);
+      fields.push(['Device status','Unverified; no checksum or automatic enrollment']);
     }else if(code===7||code===8){
       fields.push(['Protocol',code===7?'Acurite 609TXC':'Fine Offset WH2']);
       fields.push(['Recognition','Native weather decoder matched']);

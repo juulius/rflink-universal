@@ -27,7 +27,8 @@ struct RetainedExportWorkspace {
     info.category.set(e.stream==1?"noise":"signal",State::reported,"log_event_stream");
     const bool pulse=e.radio<2;
     const auto code=static_cast<LogCode>(e.code);
-    info.decode_state.set(code==LogCode::user_rx_ambiguous?"reported_ambiguous":
+    info.decode_state.set(is_doorbell_candidate(code)?"reported_candidate":
+      code==LogCode::user_rx_ambiguous?"reported_ambiguous":
       (code==LogCode::user_rx_match || code==LogCode::acurite_609txc ||
        code==LogCode::fineoffset_wh2)?"reported_recognized":"unverified",
       State::reported,"legacy_log_event_disposition");

@@ -31,6 +31,8 @@ int main(){
   assert(classify_433_capture(0,49,50,true,LogCode::fineoffset_wh2)==D::recognized);
   assert(classify_433_capture(0,4,5,true,LogCode::user_rx_ambiguous)==D::raw_candidate);
 
+  assert(classify_433_capture(0,65,66,true,LogCode::doorbell32_candidate)==D::raw_candidate);
+  assert(classify_433_capture(0,25,26,true,LogCode::byron_sx_candidate)==D::raw_candidate);
   auto log=std::make_unique<LogStore>();
   auto detail=std::make_unique<DetailStore>();
   assert(log->configure({}) && detail->configure());

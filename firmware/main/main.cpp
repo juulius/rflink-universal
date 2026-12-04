@@ -236,6 +236,8 @@ static void log_rx_observer(void* ctx,rflink::RadioId radio,
                   kind==rflink::EventKind::ramses?rflink::LogCode::ramses:
                   kind==rflink::EventKind::acurite_609txc?rflink::LogCode::acurite_609txc:
                   kind==rflink::EventKind::fineoffset_wh2?rflink::LogCode::fineoffset_wh2:
+                  kind==rflink::EventKind::byron_sx_candidate?rflink::LogCode::byron_sx_candidate:
+                  kind==rflink::EventKind::doorbell32_candidate?rflink::LogCode::doorbell32_candidate:
                   kind==rflink::EventKind::user_match?rflink::LogCode::user_rx_match:
                   rflink::LogCode::user_rx_ambiguous;
   if(pending433.active && pending433.radio==static_cast<uint8_t>(radio)){
@@ -342,6 +344,7 @@ static void finalize_433_capture(){
       c.decoder_count,c.decoded,c.code);
   const bool recognized=disposition==rflink::Rx433Disposition::recognized;
   const bool ambiguous=c.decoded && c.code==rflink::LogCode::user_rx_ambiguous;
+  const bool doorbell=c.decoded && rflink::is_doorbell_candidate(c.code);
   const bool noise=disposition==rflink::Rx433Disposition::noise;
   // Keep compact noise records. Sample exact noise details at most once
   // per band per 750 ms; counters still account for every RMT completion.
@@ -351,11 +354,11 @@ static void finalize_433_capture(){
                          uint32_t(c.ms-last_noise_ms[radio])>=750u;
   if(noise && c.count<=2 && !sample_noise)return;
   if(noise && sample_noise){noise_seen[radio]=true;last_noise_ms[radio]=c.ms;}
-  const auto code=recognized||ambiguous?c.code:rflink::LogCode::rmt_raw_capture;
+  const auto code=recognized||ambiguous||doorbell?c.code:rflink::LogCode::rmt_raw_capture;
   const uint8_t outcome=c.stage==0 && noise?(c.decoded?5:3):c.stage;
   const auto seq=event_logs->push(noise?rflink::LogStream::noise:rflink::LogStream::signal,
       code,c.ms,radio,(c.stage==2 || c.overlap)?rflink::LogSeverity::warning:rflink::LogSeverity::info,
-      c.count,recognized||ambiguous?int32_t(c.command):int32_t(outcome),
+      c.count,recognized||ambiguous||doorbell?int32_t(c.command):int32_t(outcome),
       c.decoder_sequence,static_cast<uint8_t>(rflink::kUnified433Capture|(c.overlap?1:0)),
       c.symbols,255,0,0,c.decoder_count);
   if(!seq || seq>UINT32_MAX)return;
