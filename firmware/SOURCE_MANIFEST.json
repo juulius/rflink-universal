@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "44eb959ba27e",
+  "source_fingerprint": "812690d03f22",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -426,8 +426,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 64898,
-      "sha256": "6978799af58b330315fd6e83869eb34c51c250095c313d8bb07a12bebfed0ee4"
+      "bytes": 64919,
+      "sha256": "3bf52f54c4cfbaeaafcdeba77e4d0ab216f7cdbb191d2041cb70576c7c26e2a8"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -458,6 +458,11 @@
       "path": "main/rflink_decoder_catalog.hpp",
       "bytes": 3828,
       "sha256": "cf2691dd52e795095a1bd3862a06a5d62ace5066d5624b72c241514941fd9a69"
+    },
+    {
+      "path": "main/rflink_decoder_edit.hpp",
+      "bytes": 4579,
+      "sha256": "d30a01d6ea8e7239ebfc0fccea403eaa01e5a1dce5b801950503e15d0366efad"
     },
     {
       "path": "main/rflink_fifo_raw_window.hpp",
@@ -601,13 +606,13 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 152458,
-      "sha256": "091549723e16b3900da26b8ecb04861a713928435f59d527e6b759e5c95c5d7d"
+      "bytes": 158316,
+      "sha256": "b35d6756bbe482f59f1c0c33488bde1f481e991d0a0de572bd204ce63d0b807c"
     },
     {
       "path": "main/rflink_web_ota.hpp",
-      "bytes": 2233,
-      "sha256": "d0d3ba9d03dd2cc3228d08ad141992fbedb1a5e0fb67a4b577ace2ef458abaec"
+      "bytes": 2253,
+      "sha256": "cbf0b8dc42f3ee397f71b01249aa4433e914e0d681ba2b24053a5fbb86fe31c8"
     },
     {
       "path": "main/webui/app.css",
@@ -616,13 +621,13 @@
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 104084,
-      "sha256": "a3d9e3ee03fc2c60118efc69973b98e6adc381a2c7ce8370461649cba80da6fe"
+      "bytes": 108814,
+      "sha256": "5d0a8be19f58f6576a586acc9ae7f1bc2b846d1ab0efa8592ac3f395ba62d367"
     },
     {
       "path": "main/webui/index.html",
-      "bytes": 27945,
-      "sha256": "f00287d337b98352d23157c81554d8ec7df1b8bdfcad67223efb7c0cc54fa4f5"
+      "bytes": 30376,
+      "sha256": "0ec05149b009b83b57fbcf835b4577da0351f0c1fa93c287c10267b0276d69a8"
     },
     {
       "path": "partitions.csv",
