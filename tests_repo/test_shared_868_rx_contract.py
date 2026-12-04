@@ -21,6 +21,7 @@ TEST_PROGRAM=r"""
 #include <vector>
 #include "rflink_radio_manager.hpp"
 #include "rflink_native_decoder.hpp"
+#include "rflink_itho_codec.hpp"
 #include "fixtures/synthetic_ramses.hpp"
 
 using namespace rflink;
@@ -71,6 +72,25 @@ int main() {
   assert(decoded.packet_inputs==1);
   assert(decoded.ramses_messages==1);
   assert(decoded.last_protocol==RecognizedProtocol::ramses_ii);
+  // Real collision fixture: both codecs accept the same shared RX packet.
+  // Check the outcome, not the spelling of an if-statement in the decoder.
+  const auto data=itho::build_speed_payload(0x16,{{0x11,0x22,0x33}},1,itho::SpeedCommand::LOW);
+  const auto packet=itho::encode_payload(data,0xAC);
+  itho::Decoded itho_result{};
+  assert(itho::decode_packet(packet,itho_result) && itho_result.valid);
+  DecodeResult observed{};
+  decoder.set_result_observer([](void* context,const universal::RxCapture&,const DecodeResult& result){
+    *static_cast<DecodeResult*>(context)=result;
+  },&observed);
+  decoder.on_packet(RadioId::rf86830,shared.frequency_hz,packet.data(),packet.size());
+  const auto collision=decoder.snapshot();
+  assert(collision.packet_inputs==2 && collision.ramses_messages==2);
+  assert(collision.itho_messages==0 && collision.overlapping_decodes==1);
+  assert(observed.valid && observed.protocol=="ramses_ii" && observed.overlapping);
+  assert(observed.verdict==DecodeVerdict::matched && observed.integrity==DecodeIntegrity::checksum);
+  RxRecentEvent events[4]{};
+  assert(decoder.recent_events(events,4)==2);
+  assert(events[1].kind==EventKind::ramses && events[1].overlapping);
   // RAMSES transmit temporarily stops shared RX and then restores *that*
   // same physical receive profile, even if UART TX fails and is cleaned up.
   MockTransport driver;
@@ -121,8 +141,10 @@ class Shared868RxContractTests(unittest.TestCase):
                 str(DECODE/"src/rflink_ramses_tx.cpp"),
                 "-o",str(executable),
             ]
-            subprocess.run(command,check=True,timeout=60,capture_output=True,text=True)
-            result=subprocess.run([str(executable)],check=True,timeout=15,capture_output=True,text=True)
+            compiled=subprocess.run(command,timeout=60,capture_output=True,text=True)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            result=subprocess.run([str(executable)],timeout=15,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr+result.stdout)
             self.assertIn("PASS: shared 868 RX",result.stdout)
 
     def test_no_ramses_specific_rx_transition_in_firmware(self):
@@ -134,7 +156,7 @@ class Shared868RxContractTests(unittest.TestCase):
         decoder=(DECODE/"src/rflink_native_decoder.cpp").read_text(encoding="utf-8")
         self.assertIn("rflink_ramses_ii::decodePacked",decoder)
         self.assertIn("itho::decode_packet",decoder)
-        self.assertIn("if(is_ramses && is_itho)",decoder)
+        # Collision precedence and the common verdict are checked by the compiled fixture.
 
 if __name__=="__main__":
     unittest.main()

@@ -48,7 +48,11 @@ UserRxOutcome UserRxRuntime::evaluate(const universal::RxCapture& capture,const 
     if(!user_vm::receive(rule.rx,rule.protocol,frame,candidate,why) ||
        !candidate.valid)continue;
     if(++matches==1)only=std::move(candidate);
-    if(matches>1)return UserRxOutcome::ambiguous;
+    if(matches>1){
+      result.verdict=DecodeVerdict::ambiguous;
+      result.integrity=DecodeIntegrity::recipe;
+      return UserRxOutcome::ambiguous;
+    }
   }
   if(matches==1) {
     // No user-program TX path or profile/pairing capability.

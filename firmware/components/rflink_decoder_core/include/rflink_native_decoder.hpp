@@ -56,6 +56,10 @@ public:
  void set_user_library_storage_state(uint8_t code) {
    user_library_storage_state_.store(code,std::memory_order_release);
  }
+ // Trusted in-process consumer only; borrowed result expires after the call.
+ // Do not publish identity/fields via the public diagnostic observer.
+ using ResultObserver=void(*)(void*,const universal::RxCapture&,const DecodeResult&);
+ void set_result_observer(ResultObserver fn,void* context){result_observer_=fn;result_ctx_=context;}
  using UptimeProvider = uint32_t(*)();
  void set_uptime_provider(UptimeProvider fn) { uptime_provider_.store(fn,std::memory_order_relaxed); }
  // Observers receive metadata only, after the internal event mutex is released.
@@ -78,11 +82,12 @@ public:
  // Returns the most recent events, ordered oldest to newest, bounded by capacity.
  size_t recent_events(RxRecentEvent* out,size_t max_count) const;
 private:
- void decode_packet(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz,
-                    const RxPacketMetadata& quality);
- void decode_pulses(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz);
- bool try_user_packet(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz,
-                      const uint8_t* bytes,size_t count,const RxPacketMetadata& quality);
+ DecodeResult decode_packet(const universal::RxCapture& capture);
+ DecodeResult decode_pulses(const universal::RxCapture& capture);
+ void publish_result(const universal::RxCapture& capture,const DecodeResult& result,
+                     const RxPacketMetadata* quality=nullptr);
+ ResultObserver result_observer_=nullptr;
+ void* result_ctx_=nullptr;
  void record_event(RadioId radio,EventKind kind,size_t count,uint16_t command=0,
                    bool overlapping=false,const int32_t* pulses=nullptr,
                    const uint8_t* packet=nullptr,uint32_t frequency_hz=0,

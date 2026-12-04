@@ -83,6 +83,7 @@ int main() {
   assert(rx.enabled_count()==1);
   assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::match);
   assert(result.valid && result.protocol=="user_one" && result.action=="on");
+  assert(result.verdict==DecodeVerdict::matched && result.integrity==DecodeIntegrity::recipe);
   assert(!result.transmit_supported);
   assert(match_raw(rx,0,433420000u,timings,8,result)==UserRxOutcome::none);
   assert(match_raw(rx,1,433420000u,timings,8,result)==UserRxOutcome::none);
@@ -100,6 +101,7 @@ int main() {
   assert(rx.enabled_count()==2);
   assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::ambiguous);
   assert(!result.valid && result.protocol.empty()); // no arbitrary winner
+  assert(result.verdict==DecodeVerdict::ambiguous && result.integrity==DecodeIntegrity::recipe);
   auto bad=learn("user_bad",800);
   bad.enabled=true;
   bad.rx_source="HALT\nACCEPT\n"; // intentionally contradicts its recordings
@@ -149,9 +151,10 @@ class UserRxRuntimeTests(unittest.TestCase):
             self.assertIn(item,source)
         self.assertNotIn("user_vm::transmit(",source)
         self.assertIn('"src/rflink_user_rx_runtime.cpp"',cmake)
-        self.assertIn("try_user_packet(",native)
+        self.assertNotIn("try_user_packet(",native)
         self.assertLess(native.index("if(is_ramses){"),
-                        native.index("if(try_user_packet(",native.index("if(is_ramses){")))
+                        native.index("user_runtime_.match_capture(",native.index("if(is_ramses){")))
+        self.assertIn("NativeDecoder::publish_result(",native)
         self.assertIn("user_runtime_.match_capture(",native)
         self.assertNotIn("user_runtime_.match_raw(",native)
         self.assertNotIn("user_runtime_.match_packet(",native)
