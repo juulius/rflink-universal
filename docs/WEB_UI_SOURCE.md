@@ -11,6 +11,10 @@ python3 tools/sync_ingress_webui.py --check
 
 Commit the generated files together with the source change. Repository source tests reject stale generated assets. The standalone Home Assistant image build context can therefore continue to package its existing static directory; it does not depend on files outside the app directory at runtime.
 
+## Builder updates
+
+Home Assistant installs the Builder independently of the ESP32 firmware. When generated Ingress assets change, the PR must increase the numeric Builder version in config.yaml, Dockerfile, static/index.html and CHANGELOG.md. CI compares the actual PR merge result with its base. Firmware-only changes that do not alter the generated UI do not require a Builder version bump. After merging, refresh the Home Assistant app repository and install the offered Builder update; update RFLink firmware separately as needed. This is not a guarantee of matching firmware capabilities.
+
 ## Explicit transport exceptions
 
 - The Ingress adapter retains relative API routes and the existing CSRF protection. Device identity verification and the API allowlist remain in the Builder.
