@@ -20,6 +20,8 @@ constexpr uint32_t kRequestedFilterNs=kRequestedFilterUs*1000u;
 constexpr uint32_t kIdleNs=5000000;       // v0.6.6 idle=5ms
 constexpr uint32_t kMaxHardwareFilterTicks=255u;
 static_assert(kRequestedFilterUs>0 && kResolutionHz==1000000);
+static_assert(kRequestedFilterUs==kDecoderPulseFilterUs && kIdleNs/1000u==kDecoderIdleTailUs,
+              "Live and learning reconstruction must use identical parameters");
 struct Completion { uint32_t symbols; uint8_t slot; RmtCaptureMeta meta; };
 }
 RmtPulseRx::~RmtPulseRx(){ (void)stop(); }

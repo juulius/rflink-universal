@@ -58,9 +58,13 @@ Native codecs and the user VM now return the existing `DecodeResult` with explic
 
 The new Decoders page reads one on-demand, versioned catalog from the existing status API in local and Ingress views. Native descriptors and the existing immutable boot user library supply the same input fields; custom names/IDs and RF data are not exposed. Configured, installed, compatible and receiver-listening states are separate. Fixed-packet recipes are explicitly not ready on Experimental continuous FIFO. This is a real read-only overview, not a new storage model or working editor. Editing, device enrollment and hardware validation remain open. PR #296 is merged with all final workflows green.
 
-## Custom decoder management — source pending CI
+## Custom decoder management — merged, board validation pending
 
 The existing Decoders page now offers explicit authorized load, create/replace RX-only drafts from labelled example lines, rename, enable/disable and delete of unreferenced disabled recipes. Writes use the existing generation-checked A/B NVS backend and replay validation. The active boot library remains immutable: successful saves apply after a manual restart, not during reception. Fixed-packet recipes cannot be newly enabled on the Experimental streaming profile. Public catalog remains redacted; the explicit management response lists saved names and settings without programs or raw examples. Built-in settings, automatic capture wizard, arbitrary VM editing and live apply are not implemented. #297 is merged with four green workflows. Board validation remains open.
+
+## Logviewer learning examples — source pending CI
+
+Select retained eligible events from Logs, assign an action label, and reuse the existing decoder editor/codebook/NVS save. For complete consolidated 433 captures, the read-only capture API reconstructs filtered decoder input using the live 30 us filter and 5 ms synthetic idle tail; the recorded decoder count must agree. Fixed 63-byte packet evidence is supported; stream windows, incomplete captures, ambiguous events and missing detail are refused. Browser-only selection is limited to 12 examples, 8192 characters, one boot/radio/format, and a one-second minimum gap between selected events (not proof of independent actions). No new RX buffer or automatic save. Users still need independent known presses and explicit authenticated validation/save, then restart. #298 merged with four green workflows. Hardware and full enrollment remain pending.
 
 ## Next gate
 
