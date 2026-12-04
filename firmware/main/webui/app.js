@@ -103,6 +103,10 @@ async function api(path,options={}){
   catch{auditApiFailure(path,0);throw new Error('Cannot reach RFLink over the network');}
   if(!response.ok){
     auditApiFailure(path,response.status);
+    if(path.endsWith('api/decoders/manage')){
+      const detail=(await response.text()).slice(0,240);
+      throw new Error('RFLink HTTP '+response.status+(detail?' — '+detail:''));
+    }
     throw new Error('RFLink HTTP '+response.status);
   }
   try{return await response.json();}
@@ -285,6 +289,9 @@ async function decoderManage(op){
   const d=selectedDecoder(),payload={op,generation:savedDecoderLibrary?.generation,
     id:$('decoder-id').value,name:$('decoder-name').value,
     radio:Number($('decoder-radio').value),kind:$('decoder-kind').value,samples:$('decoder-samples').value};
+  if((op==='create'||op==='replace') && !payload.samples.trim()){
+    feedback.textContent='Enter labelled examples before saving rules.';return;
+  }
   if(op==='remove'&&!window.confirm('Delete this disabled custom decoder?'))return;
   if(op==='replace'&&!window.confirm('Replace the saved rules using these examples?'))return;
   if(op!=='create'&&op!=='replace'){delete payload.radio;delete payload.kind;delete payload.samples;}
@@ -305,7 +312,7 @@ async function decoderManage(op){
     select.value=result.decoders.some(x=>x.id===payload.id)?payload.id:(d&&result.decoders.some(x=>x.id===d.id)?d.id:'');
     select.dispatchEvent(new Event('change'));
     $('decoder-edit-panel').hidden=false;
-    feedback.textContent=(result.saved?'Saved and verified. ':'Loaded. ')+(result.restart_required?'Restart RFLink to apply changes. ':'Running and saved generations match. ')+(result.writable?'':'Recovered storage is read-only.');
+    feedback.textContent=(result.saved?'Saved and verified. ':'Loaded. ')+(result.restart_required?'Restart RFLink to apply changes. ':'Saved generation matches the boot snapshot; see running cards. ')+(result.writable?'':'Recovered storage is read-only.');
   }catch(error){
     savedDecoderLibrary=null;$('decoder-edit-panel').hidden=true;
     feedback.textContent='Operation not confirmed: '+error.message+'. Load saved decoders before retrying.';

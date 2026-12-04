@@ -10,7 +10,7 @@ namespace rflink {
 inline bool parse_decoder_samples(std::string_view text,uint8_t radio,FrameKind kind,
                                   std::vector<CapturedFrame>& samples,std::string& error){
   samples.clear();
-  if(text.empty() || text.size()>8192 ||
+  if(text.empty() || text.size()>8192 || (kind!=FrameKind::RAW && kind!=FrameKind::PACKET) ||
      user_input_config(radio,kind==FrameKind::PACKET).kind==universal::EvidenceKind::none){
     error="Unsupported input or sample size";return false;
   }

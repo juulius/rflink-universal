@@ -1969,7 +1969,7 @@ static esp_err_t decoder_manage_post(httpd_req_t* req){
     true;
 #endif
   if(!rflink::edit_decoder(library,op,str("id"),str("name"),radio,kind,str("samples"),fixed_packet,error))
-    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Decoder edit rejected: check name, input, examples, enabled state and profile references");
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,error.empty()?"Decoder edit rejected":error.substr(0,200).c_str());
   // Existing library backend rechecks generation and validates/readbacks the
   // complete snapshot. Do not retry automatically after an ambiguous failure.
   uint32_t committed=0;
