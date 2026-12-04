@@ -31,7 +31,7 @@ using namespace rflink::universal;
 static UserRxOutcome match_raw(UserRxRuntime& rx,uint8_t radio,uint32_t hz,const int32_t* p,size_t n,DecodeResult& result){
   RxCapture c{};
   c.identity.radio_id.set(radio,State::reported,"test");c.rf.frequency_hz.set(hz,State::reported,"test");
-  c.rf.modulation.set("ook",State::reported,"test");c.raw_metadata.capture_phase.set("post_filter_rmt",State::reported,"test");
+  c.rf.modulation.set("ook",State::reported,"test");c.raw_metadata.capture_phase.set("filtered_pulses",State::reported,"test");
   c.raw=RxRawView::pulses(p,n);return rx.match_capture(c,result);
 }
 static UserRxOutcome match_packet(UserRxRuntime& rx,uint8_t radio,uint32_t hz,const uint8_t* p,size_t n,DecodeResult& result){
@@ -117,6 +117,13 @@ int main() {
   std::vector<uint8_t> bytes(63,0x6A);
   assert(match_packet(rx,2,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::match);
   assert(result.valid && result.protocol=="user_packet" && !result.transmit_supported);
+  RxCapture stream{};
+  stream.identity.radio_id.set(2,State::reported,"test");
+  stream.rf.frequency_hz.set(868300000u,State::reported,"test");
+  stream.rf.modulation.set("fsk2",State::reported,"test");
+  stream.raw_metadata.capture_phase.set("carrier_associated_window",State::reported,"test");
+  stream.raw=RxRawView::packed(EvidenceKind::fifo_bytes,bytes.data(),bytes.size());
+  assert(rx.match_capture(stream,result)==UserRxOutcome::none);
   assert(match_packet(rx,1,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
   assert(match_packet(rx,2,433920000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
   assert(match_packet(rx,2,868300000u,bytes.data(),62,result)==UserRxOutcome::none);

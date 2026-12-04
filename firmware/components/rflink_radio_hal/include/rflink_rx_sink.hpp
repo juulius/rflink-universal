@@ -65,7 +65,7 @@ class RxCaptureAdapter : public RxFrameSink, public universal::RxCaptureSink {
   }
   void on_pulses(RadioId radio,uint32_t hz,const int32_t* pulses,size_t count) final {
     auto& c=begin_input(radio,hz,universal::RxRawView::pulses(pulses,count),
-        "post_filter_rmt","ook");
+        "filtered_pulses","ook");
     if(context_)context_(c);
     on_capture(c);
   }

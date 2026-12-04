@@ -29,18 +29,19 @@ struct NativeDecoderConfig {
   DecoderInputConfig input;
 };
 inline constexpr DecoderInputConfig pulse_input(uint32_t hz,size_t min,size_t max,uint8_t radio=255) {
-  return {universal::EvidenceKind::signed_pulses_us,"post_filter_rmt","ook",hz,hz,min,max,radio};
+  return {universal::EvidenceKind::signed_pulses_us,"filtered_pulses","ook",hz,hz,min,max,radio};
 }
 inline constexpr DecoderInputConfig packet_input(uint8_t radio=255) {
   return {universal::EvidenceKind::fifo_bytes,"fixed_packet","fsk2",868200000u,868400000u,63,63,radio};
 }
+inline constexpr NativeDecoderConfig kIthoDecoder{"itho_rft","Itho RFT",packet_input()};
+inline constexpr NativeDecoderConfig kRamsesDecoder{"ramses_ii","RAMSES-II",packet_input()};
+inline constexpr NativeDecoderConfig kAcuriteDecoder{"acurite_609txc","Acurite 609TXC",pulse_input(433920000u,80,1024)};
+inline constexpr NativeDecoderConfig kFineOffsetDecoder{"fineoffset_wh2","Fine Offset WH2",pulse_input(433920000u,96,1024)};
+inline constexpr NativeDecoderConfig kByronDecoder{"byron_sx","Byron SX",pulse_input(433920000u,25,26)};
+inline constexpr NativeDecoderConfig kDoorbellDecoder{"doorbell32","Doorbell32",pulse_input(433920000u,65,66)};
 inline constexpr NativeDecoderConfig kNativeDecoders[]={
-  {"itho_rft","Itho RFT",packet_input()},
-  {"ramses_ii","RAMSES-II",packet_input()},
-  {"acurite_609txc","Acurite 609TXC",pulse_input(433920000u,80,1024)},
-  {"fineoffset_wh2","Fine Offset WH2",pulse_input(433920000u,96,1024)},
-  {"byron_sx","Byron SX",pulse_input(433920000u,25,26)},
-  {"doorbell32","Doorbell32",pulse_input(433920000u,65,66)}
+  kIthoDecoder,kRamsesDecoder,kAcuriteDecoder,kFineOffsetDecoder,kByronDecoder,kDoorbellDecoder
 };
 inline constexpr DecoderInputConfig user_input_config(uint8_t radio,bool packet) {
   if(packet && radio==2)return packet_input(radio);

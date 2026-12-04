@@ -177,14 +177,20 @@ int main(){
   const auto after=d.snapshot();
   assert(after.capture_inputs==before.capture_inputs+1);
   assert(after.stream_inputs==before.stream_inputs+1 &&
-         after.no_compatible_decoder==before.no_compatible_decoder+1);
+         after.unsupported_inputs==before.unsupported_inputs+1);
   assert(after.ramses_messages==before.ramses_messages &&
          after.packet_inputs==before.packet_inputs);
-  assert(!kNativeDecoders[0].input.accepts(window));
+  assert(!kIthoDecoder.input.accepts(window));
   auto& pulse_capture=d.begin_input(RadioId::rf43392,433920000u,
-      RxRawView::pulses(pulses,4),"post_filter_rmt","ook");
-  assert(!kNativeDecoders[0].input.accepts(pulse_capture));
+      RxRawView::pulses(pulses,4),"filtered_pulses","ook");
+  assert(!kIthoDecoder.input.accepts(pulse_capture));
   d.on_capture(pulse_capture);
   assert(d.snapshot().pulse_inputs_43392==after.pulse_inputs_43392+1);
+  // Native capability follows RF evidence rather than the physical slot.
+  auto& other_slot=d.begin_input(RadioId::rf43342,433920000u,
+      RxRawView::pulses(bell.data(),bell.size()),"filtered_pulses","ook");
+  d.on_capture(other_slot);
+  used=d.recent_events(events,32);
+  assert(events[used-1].kind==EventKind::doorbell32_candidate);
   puts("PASS native RX decoder: Itho/RAMSES, checksum-protected WH2/Acurite receive-only, rejection paths");
 }

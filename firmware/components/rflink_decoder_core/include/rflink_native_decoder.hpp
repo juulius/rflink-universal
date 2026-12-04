@@ -13,7 +13,7 @@ namespace rflink {
 enum class RecognizedProtocol : uint8_t { none, itho_rft, ramses_ii, acurite_609txc, fineoffset_wh2 };
 struct DecodeCounters {
  uint32_t packet_inputs=0;
- uint32_t capture_inputs=0,stream_inputs=0,no_compatible_decoder=0;
+ uint32_t capture_inputs=0,stream_inputs=0,unsupported_inputs=0;
  uint32_t pulse_inputs_43342=0;
  uint32_t pulse_inputs_43392=0;
  uint32_t itho_messages=0;
@@ -88,7 +88,9 @@ private:
                    const uint8_t* packet=nullptr,uint32_t frequency_hz=0,
                    const RxPacketMetadata* quality=nullptr);
  UserRxRuntime user_runtime_{};
- doorbell433::RepeatObservation doorbell_repeat_{}; // ordinary 433.92 RX worker only
+ std::array<doorbell433::RepeatObservation,3> doorbell_repeat_{};
+ std::array<uint64_t,3> doorbell_epoch_{};
+ std::array<bool,3> doorbell_epoch_known_{};
  std::atomic<uint8_t> user_library_storage_state_{255};
  std::atomic<uint8_t> user_decoders_enabled_{0};
  std::atomic<uint32_t> user_matches_{0},user_ambiguous_{0};
@@ -103,7 +105,7 @@ private:
  size_t event_used_=0;
  std::atomic<UptimeProvider> uptime_provider_{nullptr};
  std::atomic<uint32_t> packet_inputs_{0}, pulses_a_{0}, pulses_b_{0};
- std::atomic<uint32_t> capture_inputs_{0},stream_inputs_{0},no_compatible_decoder_{0};
+ std::atomic<uint32_t> capture_inputs_{0},stream_inputs_{0},unsupported_inputs_{0};
  std::atomic<uint32_t> acurite_{0}, fineoffset_{0};
  std::atomic<uint32_t> itho_{0}, ramses_{0}, unknown_{0}, unknown_prefix_{0},
    unknown_decode_{0}, rejected_{0}, overlap_{0};
