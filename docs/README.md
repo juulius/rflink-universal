@@ -4,7 +4,7 @@
 
 ## For everyone
 
-- [Approved RX logging and detection roadmap](RX_LOGGING_ROADMAP.md)
+- [Active development roadmap](RX_LOGGING_ROADMAP.md)
 - [Universal RX evidence and diagnostics contract](UNIVERSAL_RX_CONTRACT.md)
 
 - [Getting started and common terms](GETTING_STARTED.md)
@@ -30,7 +30,7 @@
 6. Keep interface and firmware version names consistent, and update affected guides when functionality changes.
 7. Explain errors and recovery steps clearly. Do not claim a feature is available before it works.
 
-An official ESP-IDF build has passed. A tested step-by-step firmware installation guide will be added after **hardware** validation.
+Experimental board tests have exercised native reception and export. See the current status for remaining hardware and release gates; do not treat historical development notes as current instructions.
 
 - [Native v0.7 logging and compact UI acceptance contract](LOGGING_AND_UI_V07.md)
 - [Migration plan for the full v0.6.6 device UI and native API routes](NATIVE_UI_066_MIGRATION.md)
