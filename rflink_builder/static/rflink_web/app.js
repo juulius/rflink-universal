@@ -970,7 +970,7 @@ async function populateDiagnosticDetail(node){
   const text=await diagnosticDetailRequests.get(key);
   if(node.isConnected)node.textContent=text;
 }
-// Browser-only selection; never localStorage, a second device store or
+// Browser-memory-only selection; no persistent browser storage, device store or
 // automatic save. Explicit known-action labels are required.
 let learningExamples=[],learningBusy=false,learningRevision=0;
 function learningEventEligible(e){
