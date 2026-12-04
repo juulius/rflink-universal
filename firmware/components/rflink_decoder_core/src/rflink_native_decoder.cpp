@@ -53,7 +53,7 @@ size_t NativeDecoder::recent_events(RxRecentEvent* out,size_t max_count) const {
 }
 
 // Protocol-specific parsing stays in the existing codecs. Only successful
-// observations populate strings/fields; unknown traffic has no heap allocation.
+// observations populate result strings/fields; existing codec scratch is unchanged.
 static DecodeResult matched(const NativeDecoderConfig& codec,DecodeIntegrity integrity,
                             const char* type) {
  DecodeResult result{};

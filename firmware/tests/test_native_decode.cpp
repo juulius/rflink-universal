@@ -209,5 +209,61 @@ int main(){
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::doorbell32_candidate);
   assert(result_calls==d.snapshot().capture_inputs); // one result per input, including rejected/unsupported
+  // Both user recipe types must traverse the same NativeDecoder result
+  // observer and existing redacted event projection as built-in codecs.
+  NativeDecoder custom;
+  UserLibrary library;
+  std::string error;
+  std::vector<CapturedFrame> raw_samples,packet_samples;
+  for(int32_t delta:{-5,0,5}){
+    CapturedFrame sample{};
+    sample.channel=1;sample.kind=FrameKind::RAW;sample.label="on";
+    sample.raw={500+delta,-450,500+delta,-450,500+delta,-450,500+delta,-450};
+    raw_samples.push_back(sample);
+    CapturedFrame p{};
+    p.channel=2;p.kind=FrameKind::PACKET;p.label="pressed";p.packet.resize(63,0x6a);
+    packet_samples.push_back(p);
+  }
+  UserDecoder raw_recipe,packet_recipe;
+  assert(UserLibrary::codebook("user_raw","RAW fixture",raw_samples,raw_recipe,error));
+  assert(UserLibrary::codebook("user_packet","Packet fixture",packet_samples,packet_recipe,error));
+  assert(library.upsert_decoder(raw_recipe,error) && library.upsert_decoder(packet_recipe,error));
+  assert(library.enable_decoder("user_raw",true,error) && library.enable_decoder("user_packet",true,error));
+  assert(custom.install_user_library(library,error));
+  DecodeResult custom_seen{};
+  unsigned custom_calls=0;
+  Seen custom_ctx{&custom_seen,&custom_calls};
+  custom.set_result_observer([](void* ctx,const RxCapture&,const DecodeResult& r){
+    auto& out=*static_cast<Seen*>(ctx);*out.result=r;++*out.calls;
+  },&custom_ctx);
+  custom.on_pulses(RadioId::rf43392,433920000u,raw_samples[1].raw.data(),raw_samples[1].raw.size());
+  assert(custom_calls==1 && custom_seen.valid && custom_seen.protocol=="user_raw" &&
+         custom_seen.verdict==DecodeVerdict::matched && custom_seen.integrity==DecodeIntegrity::recipe &&
+         custom_seen.action=="on" && !custom_seen.transmit_supported);
+  custom.on_packet(RadioId::rf86830,868299900u,packet_samples[1].packet.data(),packet_samples[1].packet.size());
+  assert(custom_calls==2 && custom_seen.valid && custom_seen.protocol=="user_packet" &&
+         custom_seen.verdict==DecodeVerdict::matched && custom_seen.integrity==DecodeIntegrity::recipe &&
+         custom_seen.action=="pressed" && !custom_seen.transmit_supported);
+  assert(custom.snapshot().user_rx_matches==2);
+  used=custom.recent_events(events,32);
+  assert(used==2 && events[0].kind==EventKind::user_match && events[1].kind==EventKind::user_match);
+  // A deliberately damaged Itho checksum is not a checksum-verified match.
+  // Search a bounded set of synthetic checksum variants that the existing
+  // structural Itho decoder accepts but RAMSES checksum validation rejects.
+  bool structural=false;
+  for(unsigned change=1;change<256 && !structural;++change){
+    auto corrupt=data;corrupt.back()^=static_cast<uint8_t>(change);
+    const auto encoded=itho::encode_payload(corrupt,0xAC);
+    rflink_ramses_ii::Frame r{};
+    itho::Decoded i{};
+    if(rflink_ramses_ii::decodePacked(encoded.data(),encoded.size(),r) ||
+       !itho::decode_packet(encoded,i) || !i.valid)continue;
+    d.on_packet(RadioId::rf86830,868299900u,encoded.data(),encoded.size());
+    assert(observed.valid && observed.protocol=="itho_rft" &&
+           observed.integrity==DecodeIntegrity::structural &&
+           observed.action=="speed" && !observed.transmit_supported);
+    structural=true;
+  }
+  assert(structural);
   puts("PASS native RX decoder: Itho/RAMSES, checksum-protected WH2/Acurite receive-only, rejection paths");
 }

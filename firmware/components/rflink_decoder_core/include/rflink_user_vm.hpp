@@ -28,7 +28,7 @@ struct RFFrame {
 enum class DecodeVerdict : uint8_t { none, candidate, matched, ambiguous, unsupported, rejected };
 enum class DecodeIntegrity : uint8_t { unknown, timing, structural, checksum, recipe };
 struct DecodeResult {
-  bool valid{false};
+  bool valid{false}; // compatibility: true only for an accepted protocol/recipe match
   std::string protocol;
   // Stable RF identity, not a command, sequence number, or rolling counter.
   std::string identity_key;
