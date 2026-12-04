@@ -4,11 +4,11 @@ A do-it-yourself, **universal RF gateway** built around an ESP32-S3 and three CC
 
 **New here?** Start with the [beginner-friendly guide](docs/GETTING_STARTED.md). You do not need programming or electronics experience to understand how the finished system is intended to work.
 
-> **Development status:** v0.7.0 *Radioactive* is not yet ready to flash. An official ESP-IDF 5.5.6 build has passed; actual hardware tests of RF reception, transmission and OTA updates are still pending.
+> **Development status:** v0.7.0 *Radioactive* is in Experimental board testing, not ready for general use. Native reception, logging and export have been exercised on a board. Known-device recognition, control and release acceptance remain open. See [current status](docs/V0_7_STATUS.md) and the [active roadmap](docs/RX_LOGGING_ROADMAP.md).
 
 **868 MHz hardware testing:** New main/Experimental builds select continuous FIFO streaming. RC/Stable keeps fixed packet FIFO until physical validation. The current streaming increment reports transport health and retains bounded carrier-associated RAW windows without interpreting them. Old synchronous captures can still be replayed offline; the old live receiver is not selected. Keep a rollback/USB recovery image. See [RX buffering and streaming](docs/RX_BUFFERING_AND_FIFO_STREAM.md).
 
-**Firmware release workflow (proposed):** Native firmware PRs validated and merged into `main` will automatically create the next immutable Experimental release after green CI; RC and Stable require explicit promotion PRs, with real hardware test evidence for Stable. See [release management](releases/RELEASE_MANAGEMENT.md). No version is published merely by opening a PR.
+**Firmware release workflow:** Native firmware PRs validated and merged into `main` will automatically create the next immutable Experimental release after green CI; RC and Stable require explicit promotion PRs, with real hardware test evidence for Stable. See [release management](releases/RELEASE_MANAGEMENT.md). No version is published merely by opening a PR.
 
 ## What will RFLink do?
 
@@ -23,6 +23,7 @@ These are **project goals**, not a claim that every function already works.
 - [Getting started — simple explanation](docs/GETTING_STARTED.md)
 - [Documentation index](docs/README.md)
 - [Current implementation and validation status](docs/V0_7_STATUS.md)
+- [Active development roadmap](docs/RX_LOGGING_ROADMAP.md)
 - [PCB design, BOM and manufacturing files — planned](hardware/README.md)
 - [Project rules for developers and AI agents](AGENTS.md)
 - [Protecting main and reviewing pull requests](docs/BRANCH_PROTECTION.md)
@@ -38,7 +39,7 @@ These are **project goals**, not a claim that every function already works.
 - `hardware/` — placeholders for verified KiCad files, BOM and manufacturing outputs.
 - `.github/` — GitHub automation and repository instructions.
 
-**Source import status:** [Pull Request #1](https://github.com/juulius/rflink-universal/pull/1) has been merged. The Home Assistant Builder is present, but the first Home Assistant OS install and background ESP-IDF setup remain unverified. Build a separate test board; do not overwrite v0.6.6.
+**Test installations:** Use a separate test board, check the exact Experimental release and retain a recovery image. Do not overwrite a known-working v0.6.6 device.
 
 ## Key architectural choices
 

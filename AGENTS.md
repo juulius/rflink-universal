@@ -1,6 +1,6 @@
 # RFLink Universal — Repository Instructions for AI Agents
 
-Read this file, [docs/V0_7_STATUS.md](docs/V0_7_STATUS.md), the [current approved RX roadmap](docs/RX_LOGGING_ROADMAP.md) and the [universal RX evidence contract](docs/UNIVERSAL_RX_CONTRACT.md) **before proposing or changing code**. These instructions apply to the entire repository. When a claim conflicts with the source code or measured results, investigate and describe the discrepancy; do not invent success.
+Read this file, [docs/V0_7_STATUS.md](docs/V0_7_STATUS.md), the [current approved project roadmap](docs/RX_LOGGING_ROADMAP.md) and the [universal RX evidence contract](docs/UNIVERSAL_RX_CONTRACT.md) **before proposing or changing code**. These instructions apply to the entire repository. When a claim conflicts with the source code or measured results, investigate and describe the discrepancy; do not invent success.
 
 ## Mission and audience
 
@@ -68,6 +68,16 @@ Build a reliable, self-contained RF gateway based on ESP32-S3 N16R8 and **three 
 - When changing behavior, update the beginner guide, relevant technical guide and [implementation status](docs/V0_7_STATUS.md).
 - Write numbered, actionable setup steps; expand acronyms at first use; label examples as examples; include troubleshooting and expected outcomes.
 - Keep board design files and the BOM under [hardware/](hardware/README.md) when verified. No fabricated quantities, pinouts or build instructions.
+
+## Development focus — avoid complexity without an end result
+
+- The [active roadmap](docs/RX_LOGGING_ROADMAP.md) is the single work order. The [status page](docs/V0_7_STATUS.md) records current evidence; historical documents are not competing backlogs. Technical contracts and safety gates still apply.
+- Before a PR, name the concrete device/user outcome or measured blocker, inspect existing implementation and tests (including native user library and Analyzer), and explain why reuse or a smaller change is insufficient. Prefer the shortest end-to-end slice over another preparatory layer.
+- Do not automatically implement every new suggestion, including agent suggestions. Classify it as required now, deferred, or unnecessary and explain tradeoffs. A new abstraction must replace complexity or have a demonstrated need and a clear retirement plan for temporary bridges.
+- Freeze working acquisition, schema, retention and Builder behavior unless evidence demands change. Diagnostics support the gateway; 100% RSSI coverage, additional metadata and perfect generic classification are not prerequisites for a verified device action.
+- A decoder may proceed for a validated evidence path while other bands remain under investigation. Keep protocol validation independent of heuristic classification; do not claim a capture is a recognized message.
+- Cleanup is bounded: remove only proven-unused code with dependency and release-channel checks and preserve historical readers, reference versions and regression coverage. No blanket rewrite or repeated cleanup phases. Do not remove active/RC fallback paths before the documented replacement gate.
+- Every PR describes the smallest change, reuse, verification, actual result and remaining limitation. Prefer one current status checkpoint over appending repeated plans. Keep the 72 h and controlled-action release acceptance targets intact.
 
 ## Starting a new task
 

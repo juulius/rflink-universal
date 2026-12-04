@@ -21,7 +21,7 @@ This is an instruction to **check the current source**; it does not guarantee th
 
 ## Best practice for each new task
 
-1. Read the latest repo instructions, status, approved roadmap and open PRs rather than relying on an outdated chat summary. Update the roadmap checkpoint after a merge or new physical evidence.
+1. Read the latest repo instructions, status, approved roadmap and open PRs rather than relying on an outdated chat summary. Update the short current status and active milestone after a merge or new physical evidence; do not append another historical roadmap. Evaluate whether the change advances the next verified device outcome and whether existing code already provides it.
 2. Check which firmware and Builder source is actually present in GitHub.
 3. Make focused changes and update the corresponding documentation.
 4. Report tests separately: source inspection, host tests, official ESP-IDF build and physical hardware validation.
