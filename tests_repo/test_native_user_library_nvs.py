@@ -19,6 +19,7 @@ VM=CORE/"src/rflink_user_vm.cpp"
 INC=CORE/"include"
 
 TEST_CPP=r'''#include "rflink_user_library_nvs.hpp"
+#include "rflink_decoder_edit.hpp"
 #include "nvs.h"
 #include <cassert>
 #include <cstring>
@@ -194,6 +195,23 @@ int main(){
   status=UserLibraryNvs::load(unchanged,error);
   assert(status.code==UserLibraryReadCode::corrupt);
   assert(!UserLibraryNvs::save(original,3,committed,error));
+  // Restore the valid generation 3; edit through the actual management helper,
+  // then persist using the existing backend. The boot copy stays unchanged.
+  flash=saved;
+  UserLibrary boot;
+  assert(UserLibraryNvs::load(boot,error).generation==3);
+  auto edited=boot;
+  assert(edit_decoder(edited,"disable","user_living","",255,FrameKind::RAW,"",false,error));
+  assert(edit_decoder(edited,"rename","user_living","Renamed",255,FrameKind::RAW,"",false,error));
+  assert(!edit_decoder(edited,"remove","user_living","",255,FrameKind::RAW,"",false,error));
+  assert(UserLibraryNvs::save(edited,3,committed,error) && committed==4);
+  assert(!UserLibraryNvs::save(boot,3,committed,error));
+  UserLibrary restarted;
+  assert(UserLibraryNvs::load(restarted,error).generation==4);
+  assert(!restarted.decoder("user_living")->enabled);
+  assert(restarted.decoder("user_living")->name=="Renamed");
+  assert(restarted.profiles().size()==1 && restarted.state().at("device:rolling")==8);
+  assert(boot.decoder("user_living")->enabled);
   return 0;
 }
 '''
@@ -222,7 +240,8 @@ class NativeUserLibraryNvsTests(unittest.TestCase):
             exe=pathlib.Path(temp)/"nvs_host"
             test.write_text(TEST_CPP)
             cmd=["g++","-std=c++17","-Wall","-Wextra","-Werror",
-                 "-I"+str(INC),"-I"+str(STUBS),str(test),str(SRC),
+                 "-I"+str(INC),"-I"+str(STUBS),"-I"+str(ROOT/"firmware/main"),
+                 "-I"+str(ROOT/"firmware/components/rflink_radio_hal/include"),str(test),str(SRC),
                  str(LIB),str(VM),"-pthread","-o",str(exe)]
             compiled=subprocess.run(cmd,capture_output=True,text=True,timeout=75)
             self.assertEqual(compiled.returncode,0,compiled.stdout+compiled.stderr)
