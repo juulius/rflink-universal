@@ -11,7 +11,7 @@ Updated 2026-12-04. This page describes what is present and what is verified; th
 
 ## Shared web UI maintenance
 
-The [generated Ingress UI contract](WEB_UI_SOURCE.md) makes the native web UI the canonical source, retaining only explicit transport adapters and the local-only historical bench exclusion. The initial generated assets are byte-identical; CI and board/browser acceptance are separate. The existing Ingress CSV transport is unchanged.
+The [generated Ingress UI contract](WEB_UI_SOURCE.md) makes the native web UI the canonical source, retaining only explicit transport adapters and the local-only historical bench exclusion. The initial generated assets are byte-identical; PR #300 merged with green source checks. Builder 0.6.72 packages the current UI and introduces a PR version-increase gate for changed generated assets; release and browser/board acceptance remain separate. The existing Ingress CSV transport is unchanged.
 
 ## Functional status
 

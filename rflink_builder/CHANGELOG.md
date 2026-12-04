@@ -1,5 +1,11 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.72 (shared RFLink web UI)
+
+- Package the current generated device interface, including the decoder catalog, authorized custom decoder editor and Logviewer example selection on supporting firmware.
+- Keep the existing Ingress full CSV attachment, filename, progress and security behavior unchanged.
+- Require a new Builder version when generated device UI assets change so Home Assistant can offer the update. Firmware capabilities and browser/board validation remain separate.
+
 ## v0.6.71 (common RSSI observations)
 
 - Display nominal channel RSSI and associated capture sample range, mean and count for all active radios in the existing Logs UI.
