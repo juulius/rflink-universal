@@ -95,16 +95,13 @@ class LegacyFifoDetailSink final:public RxCaptureSink {
   }
 };
 
-inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
-    uint32_t boot,uint64_t event_sequence,uint64_t observed_us,
-    const FifoRawWindow& w,RxCaptureSink& sink,const RssiEvidence& rssi={}) {
-  // Avoid reading beyond the collector's owned byte array if it is corrupt.
-  const auto raw=w.size<=w.bytes.size()
-    ?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{};
-  if(!stage.begin(boot,event_sequence,2,868299900u,w.epoch,observed_us,raw))
-    return CaptureCheck::missing_identity;
-  auto& c=stage.staging();
+// The same window metadata feeds decoder input and retained evidence.
+inline void describe_fifo_window(RxCapture& c,const FifoRawWindow& w,
+                                 uint64_t observed_us,const RssiEvidence& rssi) {
   project_rssi(c.quality,rssi);
+  c.identity.rx_epoch.set(w.epoch,State::reported,"receiver_epoch");
+  c.time.observed_at_us.set(observed_us,State::reported,"consumer_monotonic_clock");
+  c.time.time_basis.set("consumer_uptime",State::reported,"receiver_adapter");
   c.rf.transport.set("streaming_fifo",State::reported,"receiver_adapter");
   c.rf.modulation.set("fsk2",State::reported,"configured_receive_profile");
   c.raw_metadata.original_format.set("fifo_stream_hex",State::reported,"legacy_detail_format");
@@ -114,6 +111,18 @@ inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
   c.raw_metadata.trigger_offset.set(w.trigger_offset,State::reported,"fifo_stream_coordinate");
   c.raw_metadata.trigger_offset_unit.set("bytes",State::reported,"fifo_stream_coordinate");
   c.integrity.capture_state.set(w.incomplete?"incomplete":"complete_window",State::reported,"window_collector");
+}
+
+inline CaptureCheck dispatch_retained_fifo(RetainedCaptureStage& stage,
+    uint32_t boot,uint64_t event_sequence,uint64_t observed_us,
+    const FifoRawWindow& w,RxCaptureSink& sink,const RssiEvidence& rssi={}) {
+  // Avoid reading beyond the collector's owned byte array if it is corrupt.
+  const auto raw=w.size<=w.bytes.size()
+    ?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{};
+  if(!stage.begin(boot,event_sequence,2,868299900u,w.epoch,observed_us,raw))
+    return CaptureCheck::missing_identity;
+  auto& c=stage.staging();
+  describe_fifo_window(c,w,observed_us,rssi);
   // No hardware CRC, carrier boundary, packet completeness, RSSI or duration
   // inferred from a FIFO window. Preserve precisely what the collector knows.
   return dispatch_capture(c,sink);

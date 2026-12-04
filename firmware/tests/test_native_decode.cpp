@@ -166,5 +166,25 @@ int main(){
   d.on_pulses(RadioId::rf43392,433920000,byron.data(),byron.size());
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::byron_sx_candidate);
+  // Actual unified path: bytes with the same contents as a valid legacy
+  // packet but a streaming window boundary must not be interpreted as one.
+  using namespace rflink::universal;
+  auto& window=d.begin_input(RadioId::rf86830,868299900u,
+      RxRawView::packed(EvidenceKind::fifo_bytes,packet_a.data(),packet_a.size()),
+      "carrier_associated_window","fsk2");
+  const auto before=d.snapshot();
+  d.on_capture(window);
+  const auto after=d.snapshot();
+  assert(after.capture_inputs==before.capture_inputs+1);
+  assert(after.stream_inputs==before.stream_inputs+1 &&
+         after.no_compatible_decoder==before.no_compatible_decoder+1);
+  assert(after.ramses_messages==before.ramses_messages &&
+         after.packet_inputs==before.packet_inputs);
+  assert(!kNativeDecoders[0].input.accepts(window));
+  auto& pulse_capture=d.begin_input(RadioId::rf43392,433920000u,
+      RxRawView::pulses(pulses,4),"post_filter_rmt","ook");
+  assert(!kNativeDecoders[0].input.accepts(pulse_capture));
+  d.on_capture(pulse_capture);
+  assert(d.snapshot().pulse_inputs_43392==after.pulse_inputs_43392+1);
   puts("PASS native RX decoder: Itho/RAMSES, checksum-protected WH2/Acurite receive-only, rejection paths");
 }

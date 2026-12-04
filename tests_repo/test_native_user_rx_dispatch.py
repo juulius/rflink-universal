@@ -27,6 +27,19 @@ TEST_CPP=r'''#include "rflink_user_rx_runtime.hpp"
 #include <cstdint>
 
 using namespace rflink;
+using namespace rflink::universal;
+static UserRxOutcome match_raw(UserRxRuntime& rx,uint8_t radio,uint32_t hz,const int32_t* p,size_t n,DecodeResult& result){
+  RxCapture c{};
+  c.identity.radio_id.set(radio,State::reported,"test");c.rf.frequency_hz.set(hz,State::reported,"test");
+  c.rf.modulation.set("ook",State::reported,"test");c.raw_metadata.capture_phase.set("post_filter_rmt",State::reported,"test");
+  c.raw=RxRawView::pulses(p,n);return rx.match_capture(c,result);
+}
+static UserRxOutcome match_packet(UserRxRuntime& rx,uint8_t radio,uint32_t hz,const uint8_t* p,size_t n,DecodeResult& result){
+  RxCapture c{};
+  c.identity.radio_id.set(radio,State::reported,"test");c.rf.frequency_hz.set(hz,State::reported,"test");
+  c.rf.modulation.set("fsk2",State::reported,"test");c.raw_metadata.capture_phase.set("fixed_packet",State::reported,"test");
+  c.raw=RxRawView::packed(EvidenceKind::fifo_bytes,p,n);return rx.match_capture(c,result);
+}
 
 static UserDecoder learn(const std::string& id,int32_t pulse) {
   std::vector<CapturedFrame> recorded;
@@ -64,28 +77,28 @@ int main() {
   assert(rx.enabled_count()==0); // drafts never receive before explicit enable
   int32_t timings[8]={502,-450,502,-450,502,-450,502,-450};
   DecodeResult result{};
-  assert(rx.match_raw(1,433920000u,timings,8,result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::none);
   assert(lib.enable_decoder("user_one",true,error));
   assert(rx.install(lib,error));
   assert(rx.enabled_count()==1);
-  assert(rx.match_raw(1,433920000u,timings,8,result)==UserRxOutcome::match);
+  assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::match);
   assert(result.valid && result.protocol=="user_one" && result.action=="on");
   assert(!result.transmit_supported);
-  assert(rx.match_raw(0,433420000u,timings,8,result)==UserRxOutcome::none);
-  assert(rx.match_raw(1,433420000u,timings,8,result)==UserRxOutcome::none);
-  assert(rx.match_raw(1,433920000u,timings,1,result)==UserRxOutcome::none);
-  assert(rx.match_raw(1,433920000u,nullptr,8,result)==UserRxOutcome::none);
+  assert(match_raw(rx,0,433420000u,timings,8,result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433420000u,timings,8,result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433920000u,timings,1,result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433920000u,nullptr,8,result)==UserRxOutcome::none);
   std::vector<int32_t> too_big(513,400);
-  assert(rx.match_raw(1,433920000u,too_big.data(),too_big.size(),result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433920000u,too_big.data(),too_big.size(),result)==UserRxOutcome::none);
   timings[0]=1500;
-  assert(rx.match_raw(1,433920000u,timings,8,result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::none);
   timings[0]=502;
   auto second=learn("user_two",500);
   assert(lib.upsert_decoder(second,error));
   assert(lib.enable_decoder("user_two",true,error));
   assert(rx.install(lib,error));
   assert(rx.enabled_count()==2);
-  assert(rx.match_raw(1,433920000u,timings,8,result)==UserRxOutcome::ambiguous);
+  assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::ambiguous);
   assert(!result.valid && result.protocol.empty()); // no arbitrary winner
   auto bad=learn("user_bad",800);
   bad.enabled=true;
@@ -100,17 +113,17 @@ int main() {
   assert(packets.enable_decoder("user_packet",true,error));
   assert(rx.install(packets,error));
   assert(rx.enabled_count()==1);
-  assert(rx.match_raw(1,433920000u,timings,8,result)==UserRxOutcome::none);
+  assert(match_raw(rx,1,433920000u,timings,8,result)==UserRxOutcome::none);
   std::vector<uint8_t> bytes(63,0x6A);
-  assert(rx.match_packet(2,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::match);
+  assert(match_packet(rx,2,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::match);
   assert(result.valid && result.protocol=="user_packet" && !result.transmit_supported);
-  assert(rx.match_packet(1,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
-  assert(rx.match_packet(2,433920000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
-  assert(rx.match_packet(2,868300000u,bytes.data(),62,result)==UserRxOutcome::none);
-  assert(rx.match_packet(2,868300000u,nullptr,63,result)==UserRxOutcome::none);
+  assert(match_packet(rx,1,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
+  assert(match_packet(rx,2,433920000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
+  assert(match_packet(rx,2,868300000u,bytes.data(),62,result)==UserRxOutcome::none);
+  assert(match_packet(rx,2,868300000u,nullptr,63,result)==UserRxOutcome::none);
   assert(rx.install(UserLibrary{},error));
   assert(rx.enabled_count()==0);
-  assert(rx.match_packet(2,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
+  assert(match_packet(rx,2,868300000u,bytes.data(),bytes.size(),result)==UserRxOutcome::none);
   return 0;
 }
 '''
@@ -125,14 +138,16 @@ class UserRxRuntimeTests(unittest.TestCase):
         cmake=(CORE/"CMakeLists.txt").read_text()
         for item in ("user_vm::receive(","UserLibrary::MAX_DECODERS",
                      "user_vm::compile(","library.replay(",
-                     "UserRxOutcome::ambiguous","count>512","count!=63"):
+                     "UserRxOutcome::ambiguous","rule.input.accepts(capture)"):
             self.assertIn(item,source)
         self.assertNotIn("user_vm::transmit(",source)
         self.assertIn('"src/rflink_user_rx_runtime.cpp"',cmake)
         self.assertIn("try_user_packet(",native)
         self.assertLess(native.index("if(is_ramses){"),
                         native.index("if(try_user_packet(",native.index("if(is_ramses){")))
-        self.assertIn("user_runtime_.match_raw(",native)
+        self.assertIn("user_runtime_.match_capture(",native)
+        self.assertNotIn("user_runtime_.match_raw(",native)
+        self.assertNotIn("user_runtime_.match_packet(",native)
         self.assertIn("UserLibraryNvs::load(",main)
         self.assertLess(main.index("decoder.install_user_library("),
                         main.index("xTaskCreate(radio_rx_task"))
@@ -151,7 +166,7 @@ class UserRxRuntimeTests(unittest.TestCase):
             exe=pathlib.Path(folder)/"test_user_rx"
             cpp.write_text(TEST_CPP)
             command=["g++","-std=c++17","-Wall","-Wextra","-Werror",
-                     "-I"+str(INC),str(cpp),str(SRC),str(LIB),str(VM),"-o",str(exe)]
+                     "-I"+str(INC),"-I"+str(ROOT/"firmware/components/rflink_radio_hal/include"),str(cpp),str(SRC),str(LIB),str(VM),"-o",str(exe)]
             build=subprocess.run(command,capture_output=True,text=True,timeout=60)
             self.assertEqual(build.returncode,0,build.stderr)
             execution=subprocess.run([str(exe)],capture_output=True,text=True,timeout=30)

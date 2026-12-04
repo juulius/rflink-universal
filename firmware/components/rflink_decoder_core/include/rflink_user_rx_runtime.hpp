@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "rflink_user_library.hpp"
+#include "rflink_decoder_input.hpp"
 
 namespace rflink {
 
@@ -21,20 +22,14 @@ class UserRxRuntime {
   // Run only in the regular RX worker. Bounded copy of frame data is
   // made if and only if the channel/kind has an enabled matching recipe.
   // The result is only populated on one unambiguous recipe acceptance.
-  UserRxOutcome match_raw(uint8_t radio, uint32_t frequency_hz,
-                          const int32_t* data, size_t count,
-                          DecodeResult& result) const;
-  UserRxOutcome match_packet(uint8_t radio,uint32_t frequency_hz,
-                             const uint8_t* data,size_t count,
-                             DecodeResult& result) const;
+  UserRxOutcome match_capture(const universal::RxCapture& capture,DecodeResult& result) const;
  private:
   struct Rule {
-    uint8_t radio=255;
-    FrameKind kind=FrameKind::RAW;
+    DecoderInputConfig input;
     std::string protocol;
     user_vm::Program rx;
   };
-  UserRxOutcome evaluate(const RFFrame& frame,DecodeResult& result) const;
+  UserRxOutcome evaluate(const universal::RxCapture& capture,const RFFrame& frame,DecodeResult& result) const;
   std::vector<Rule> rules_;
 };
 

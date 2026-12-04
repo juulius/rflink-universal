@@ -116,6 +116,10 @@ Prioritize a validated device slice with the current evidence API; do not requir
 
 Each PR changes one bounded concern, reuses existing implementations, has applicable host tests and real ESP-IDF build when firmware changes, and records board evidence separately.
 
+## Decoder interface implementation increment
+
+The common decoder entry consumes `RxCapture` and selects native/user recipes using one input configuration (`DecoderInputConfig`). Legacy callbacks are now adapter entry points only. Capture identity is finalized for retained evidence downstream; adapter input has source metadata as available and must not invent a retained log ID. The live streaming window path is explicitly unsupported by fixed-packet codecs, including user packet recipes, until a compatible framer exists. Track actual input and unsupported-window counts separately from recognized messages. Common result model and configuration UI remain work items; do not extend transport-specific decoder APIs.
+
 ## 8. Review rule
 
 For any future radio/diagnostic change ask: does this add a general capability, or another frequency-specific special case? Can one exported capture establish the source, measurement method, units, completeness, quality, processing outcome and reason for missing information without inspecting firmware source? If not, the output contract is incomplete. Never make assumptions from absent data.
