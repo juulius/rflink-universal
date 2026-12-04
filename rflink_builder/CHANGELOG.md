@@ -1,5 +1,10 @@
 # RFLink Universal Builder — Changes
 
+## v0.6.73 (decoder results in Logs)
+
+- Show a decoder and its result on each applicable RF log row, with the same interpretation for all radios. Distinguish checksum, structural, recipe and timing matches; do not imply device enrollment.
+- Filter the currently loaded log page by result; navigate Older/Newer for other pages. Full CSV download and RF data retention are unchanged.
+
 ## v0.6.72 (shared RFLink web UI)
 
 - Package the current generated device interface, including the decoder catalog, authorized custom decoder editor and Logviewer example selection on supporting firmware.

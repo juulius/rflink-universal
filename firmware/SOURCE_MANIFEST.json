@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "dc0ebad026c4",
+  "source_fingerprint": "a059b3958810",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -621,18 +621,18 @@
     },
     {
       "path": "main/webui/app.css",
-      "bytes": 24169,
-      "sha256": "7401d73e6e883ba214828872e648b25998ebbcdc34cebd3eba9ca358147adaac"
+      "bytes": 24723,
+      "sha256": "8ef33881c97524f05a278c850731ad1b5494eaeaaf929238df0d78cba1bac441"
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 115380,
-      "sha256": "17373928c187270d50e6827890cb86cb79badd53e181d08320d5dd0bdcabd40c"
+      "bytes": 117211,
+      "sha256": "b97285c9b3aff2c1c19a1b468aab663f65972a2b893141aad67c597021b1fea6"
     },
     {
       "path": "main/webui/index.html",
-      "bytes": 31474,
-      "sha256": "b86f9471837593eba681ebb8f4a1b1aa73f2d18e672bc6f39eca15ac727115d2"
+      "bytes": 31925,
+      "sha256": "ac010de714b1cd81c1c6973620a10143107b4f7871ce2972d9bd3c3502c53089"
     },
     {
       "path": "partitions.csv",

@@ -99,6 +99,7 @@
             <div id="log-filter-controls" class="log-filter-controls">
               <label class="select-label">Radio <select id="log-radio"><option value="">All radios</option><option value="0">433.42 MHz</option><option value="1">433.92 MHz</option><option value="2">868.30 MHz</option></select></label>
               <label class="checkbox-label log-noise-toggle"><input id="log-noise" type="checkbox"> Include noise</label>
+              <label class="select-label log-decoder-filter">Result (this page) <select id="log-decoder-result"><option value="all">All results</option><option value="matches">Matches and candidates</option><option value="accepted">Accepted by decoder</option><option value="candidate">Timing candidates</option><option value="ambiguous">Ambiguous</option><option value="unknown">Unknown / RAW</option></select></label>
             </div>
           </div>
           <details id="log-buffer-details" class="log-buffer-details" open>
@@ -148,7 +149,7 @@
           </details>
           <p id="log-feedback" class="subtle small" role="status">Loading retained events…</p>
           <div class="log-capture-diagnostics" id="log-capture-diagnostics" hidden role="status"></div>
-          <div class="table-wrap"><table class="log-table"><thead><tr><th>Uptime (HH:MM:SS,ms)</th><th>Source</th><th>Radio</th><th>Event</th><th>Details</th></tr></thead><tbody id="log-rows"><tr><td colspan="5">No events loaded yet.</td></tr></tbody></table></div>
+          <div class="table-wrap"><table class="log-table"><thead><tr><th>Uptime (HH:MM:SS,ms)</th><th>Source</th><th>Radio</th><th>Event</th><th>Decoder</th><th>Result</th><th>Details</th></tr></thead><tbody id="log-rows"><tr><td colspan="7">No events loaded yet.</td></tr></tbody></table></div>
           <div class="log-pager" role="group" aria-label="Log history pages">
             <button type="button" class="secondary" id="log-latest">Latest events</button>
             <button type="button" class="secondary" id="log-newer">Newer</button>
