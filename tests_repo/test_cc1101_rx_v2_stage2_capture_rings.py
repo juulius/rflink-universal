@@ -106,6 +106,31 @@ int main(){
   assert(state.used[3]==0 && state.overwritten[3]==0);
   assert(state.unknown868_used==500 && state.unknown868_overwritten==150);
   assert(state.allocated_bytes==LogStore::bytes_for(updated));
+  // Ambiguous and timing-only candidates share the isolated RAW ring.
+  // Flooding it must not evict recognized messages or inflate their count.
+  const auto before_candidates=log.rx_counts();
+  const LogCode candidates[]={LogCode::user_rx_ambiguous,
+      LogCode::byron_sx_candidate,LogCode::doorbell32_candidate};
+  uint64_t last[3]{};
+  for(unsigned i=0;i<600;++i){
+    const auto index=i%3;
+    last[index]=log.push(LogStream::signal,candidates[index],1000+i,1,
+       LogSeverity::info,65,1,0,kUnified433Capture);
+    assert(last[index]>0);
+  }
+  state=log.stats();
+  assert(state.used[1]==1 && state.overwritten[1]==0);
+  assert(state.capture_used[1]==500 && state.capture_overwritten[1]==751);
+  const auto after_candidates=log.rx_counts();
+  assert(after_candidates.messages[1]==before_candidates.messages[1]);
+  assert(after_candidates.candidates[1]==before_candidates.candidates[1]+600);
+  count=log.page_before(rows.data(),rows.size(),0,log.latest_sequence(),rx);
+  assert(count==501 && rows[0].sequence==device);
+  for(unsigned i=0;i<3;++i){
+    LogRecord row{};
+    assert(log.page_after(&row,1,last[i]-1,last[i],rx)==1);
+    assert(row.sequence==last[i] && row.code==static_cast<uint16_t>(candidates[i]));
+  }
   return 0;
 }"""
         with tempfile.TemporaryDirectory(prefix="rflink-raw-meta-") as d:
@@ -128,7 +153,7 @@ int main(){
         self.assertIn("kRaw433CaptureRings=2",cpp)
         self.assertIn("kTotalLogRings=kLogRings+kRaw433CaptureRings",cpp)
         self.assertIn("code==LogCode::rmt_raw_capture ||",cpp)
-        self.assertIn("code==LogCode::user_rx_ambiguous && (flags&kUnified433Capture)",cpp)
+        # Candidate routing is exercised by the compiled behavior test above.
         self.assertIn("std::array<Ring,kTotalLogRings> rings_",cpp)
         self.assertIn("std::array<size_t,kTotalLogRings> left",cpp)
         self.assertIn("stats.capture_used",web)
