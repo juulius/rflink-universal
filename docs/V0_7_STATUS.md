@@ -9,6 +9,10 @@ Updated 2026-12-04. This page describes what is present and what is verified; th
 - Main/Experimental selects continuous 868 FIFO, RC/Stable selects fixed packet FIFO. Historic sync mode is not selected by release policy. Both 433 radios use OOK/RMT fixed slots in the measured build.
 - The standalone native ESP-IDF firmware, Builder, Logviewer, full CSV, OTA and local/Ingress management are implemented. Their release-wide parity, load, recovery and security acceptance are not all established.
 
+## Shared web UI maintenance
+
+The [generated Ingress UI contract](WEB_UI_SOURCE.md) makes the native web UI the canonical source, retaining only explicit transport adapters and the local-only historical bench exclusion. The initial generated assets are byte-identical; CI and board/browser acceptance are separate. The existing Ingress CSV transport is unchanged.
+
 ## Functional status
 
 | Capability | Current evidence / limit |
