@@ -11,6 +11,7 @@ struct CatalogReceivers {
   bool published=false;
   bool fixed_packet=false;
   std::array<bool,3> listening{};
+  std::array<uint32_t,3> frequency_hz{}; // actual configured profile frequencies
 };
 inline bool catalog_receiver_compatible(const DecoderInputConfig& input,const CatalogReceivers& rx){
   if(input.kind==universal::EvidenceKind::none)return false;
@@ -19,7 +20,7 @@ inline bool catalog_receiver_compatible(const DecoderInputConfig& input,const Ca
 }
 inline bool catalog_receiver_listening(const DecoderInputConfig& input,const CatalogReceivers& rx){
   if(!rx.published || !catalog_receiver_compatible(input,rx))return false;
-  constexpr uint32_t hz[]={433420000u,433920000u,868299900u};
+  const auto& hz=rx.frequency_hz;
   for(uint8_t i=0;i<3;++i){
     if(!rx.listening[i] || (input.radio!=255 && input.radio!=i) ||
        hz[i]<input.min_hz || hz[i]>input.max_hz)continue;

@@ -29,8 +29,8 @@ int main(){
   UserDecoder recipe;
   assert(UserLibrary::codebook("user_private_id","Private Name",samples,recipe,error));
   assert(lib.upsert_decoder(recipe,error));
-  CatalogReceivers streaming{true,false,{{true,true,true}}};
-  CatalogReceivers packet{true,true,{{true,true,true}}};
+  CatalogReceivers streaming{true,false,{{true,true,true}},{{433420000u,433920000u,868299900u}}};
+  CatalogReceivers packet{true,true,{{true,true,true}},{{433420000u,433920000u,868299900u}}};
   std::cout<<decoder_catalog_json(streaming,&lib,1,false)<<"\n";
   assert(lib.enable_decoder("user_private_id",true,error));
   std::cout<<decoder_catalog_json(packet,&lib,1,true)<<"\n";

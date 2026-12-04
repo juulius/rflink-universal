@@ -202,7 +202,7 @@ function renderStatus(s){
 async function refreshStatus(){
   if(statusBusy)return;
   statusBusy=true;
-  try{renderStatus(await api('/api/status'+(currentPage==='decoders'?'?decoder_catalog=1':'')));}
+  try{renderStatus(await (currentPage==='decoders'?api('/api/status?decoder_catalog=1'):api('/api/status')));}
   catch(error){offline(error);}
   finally{statusBusy=false;}
 }

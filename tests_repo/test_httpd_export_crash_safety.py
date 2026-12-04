@@ -12,7 +12,7 @@ WEB=(ROOT/"firmware/main/rflink_web_ota.cpp").read_text(encoding="utf-8")
 
 class HttpdStackSafety(unittest.TestCase):
     def test_status_snapshot_does_not_allocate_4k_on_httpd_stack(self):
-        block=WEB.split("static std::string status_snapshot_json(){",1)[1].split(
+        block=WEB.split("static std::string status_snapshot_json(bool include_decoder_catalog){",1)[1].split(
             "static esp_err_t status_get(",1)[0]
         self.assertNotIn("char body[4096]",block)
         self.assertIn("constexpr size_t kStatusJsonCapacity=8192",block)
