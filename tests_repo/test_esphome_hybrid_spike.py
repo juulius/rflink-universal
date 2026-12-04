@@ -101,6 +101,7 @@ class HybridSpikeTests(unittest.TestCase):
                 self.assertIn("rflink-universal.yaml",filenames)
                 self.assertIn("HYBRID_PROBE_MANIFEST.json",filenames)
                 self.assertIn("rflink_universal/hybrid_probe/rflink_ramses_codec.cpp",filenames)
+                self.assertIn("rflink_universal/hybrid_probe/rflink_433_doorbell_rx.hpp",filenames)
                 self.assertNotIn("rflink_universal/secrets.yaml",filenames)
                 self.assertIn(b"rflink_hybrid_ramses_ii",
                               archive.read("rflink_universal/hybrid_probe/rflink_ramses_codec.cpp"))
@@ -171,13 +172,15 @@ struct Frame { Frame(); };
 Frame::Frame() {}
 }
 """,encoding="utf-8")
-            subprocess.run(
+            compiled=subprocess.run(
                 ["g++","-std=c++17","-O2","-Wall","-Wextra","-Werror",
                  "-pthread","-I"+str(hybrid),
                  *[str(hybrid/x) for x in files],
                  str(legacy),str(cxx),"-o",str(bin)],
-                check=True,capture_output=True,text=True,timeout=60)
-            subprocess.run([str(bin)],check=True,capture_output=True,text=True,timeout=10)
+                capture_output=True,text=True,timeout=60)
+            self.assertEqual(compiled.returncode,0,compiled.stderr)
+            executed=subprocess.run([str(bin)],capture_output=True,text=True,timeout=10)
+            self.assertEqual(executed.returncode,0,executed.stderr)
 
 if __name__=="__main__":
     unittest.main()
