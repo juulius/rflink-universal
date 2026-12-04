@@ -522,6 +522,7 @@ function eventIsVisible(event){
     if(logSource==='system'&&event.stream!=='system')return false;
   if(logSource==='web'&&event.stream!=='web')return false;
   if(!$('log-noise').checked&&event.stream==='noise')return false;
+  if(['all','radio'].includes(logSource)&&!decoderResultMatches(logDecoderResult(event).group,$('log-decoder-result').value))return false;
   return true;
 }
 // The log ring carries sanitized metadata, not the original RF packet bytes.
@@ -572,6 +573,31 @@ function readableWebActionValue(e){
   if(e.count===4)return e.value===1?' · noise shown':' · noise hidden';
   if(e.count>=8&&e.count<=10)return ' · page '+String(e.value);
   return '';
+}
+// Interpret the existing redacted event codes, not the radio frequency.
+function logDecoderResult(e){
+  const none={decoder:'—',result:'—',group:'none'};
+  if(!['signal','noise'].includes(e.stream))return none;
+  const verdict=(decoder,result,group)=>({decoder,result,group});
+  switch(Number(e.code)){
+    case 3: case 52:return verdict('Itho','Structural match','accepted');
+    case 4: case 53:return verdict('RAMSES-II','Checksum valid','accepted');
+    case 5:return verdict('User recipe','Recipe accepted','accepted');
+    case 6:return verdict('User recipes','Ambiguous','ambiguous');
+    case 7:return verdict('Acurite 609TXC','Checksum valid','accepted');
+    case 8:return verdict('Fine Offset WH2','Checksum valid','accepted');
+    case 60: case 61:return verdict(Number(e.code)===60?'Byron SX':'Doorbell32',
+      e.value===1?'Repeated timing match':'Single timing match','candidate');
+    case 2:return verdict('—','No protocol match','unknown');
+    case 46:return verdict('—',e.stream==='noise'||e.value!==0?'Incomplete / filtered':'Unknown signal','unknown');
+    case 1:return verdict('—','Raw input','unknown');
+    case 55: case 57: case 58:return verdict('—','Unverified RAW','unknown');
+    case 56:return verdict('—','Unclassified activity','unknown');
+    default:return none;
+  }
+}
+function decoderResultMatches(group,filter){
+  return filter==='all'||(filter==='matches'&&['accepted','candidate'].includes(group))||group===filter;
 }
 function logDetails(e){
   if(e.code===60||e.code===61)return fmt(e.count)+' pulses · '+(e.value===1?'Repeated matching code':'Single timing match')+' · device unverified';
@@ -823,7 +849,7 @@ function logMetadataFields(e){
   if(unified){
     fields.push(['Original durations',String(e.count??0)]);
     fields.push(['Decoder-input durations (including idle tail)',String(e.rx_decoder_count??0)]);
-    fields.push(['Capture result',e.stream==='noise'?'Noise / incomplete':code===46||code===6?'Unknown or ambiguous':'Recognized']);
+    fields.push(['Capture result',logDecoderResult(e).result]);
     fields.push(['Evidence','One original waveform; decoder input is not stored a second time. Noise details are sampled.']);
   }
   return fields;
@@ -1069,10 +1095,10 @@ function renderLogs(events){
   for(const key of expandedLogKeys)if(!visibleKeys.has(key))expandedLogKeys.delete(key);
   tbody.replaceChildren();
   $('log-feedback').textContent=displayed.length+
-    ' retained events on this page · select Older to read the full buffer · click an event to expand';
+    ' matching events on this page · select Older to read earlier entries · click an event to expand';
   renderLogCaptureDiagnostics();
   if(!displayed.length){
-    const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;
+    const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;
     td.textContent='No retained events match these filters.';
     tr.append(td);tbody.append(tr);return;
   }
@@ -1088,6 +1114,8 @@ function renderLogs(events){
     const values=[localTimestamp(e.timestamp_utc_ms)||'Time not synchronized',e.stream||'—',
       radioNames[e.radio]||(e.stream==='web'?'Web UI / API':'System'),
       logEventTitle(e),logDetails(e)];
+    const verdict=logDecoderResult(e);
+    values.splice(4,0,verdict.decoder,verdict.result);
     for(let i=0;i<values.length;i++){
       const td=document.createElement('td');
       if(i===3){
@@ -1108,13 +1136,15 @@ function renderLogs(events){
         elapsed.textContent='Uptime '+uptimeMs(e.uptime_ms);
         td.append(elapsed);
       }else td.textContent=values[i];
-      if(i===4)td.className='detail';
+      if(i===4)td.className='log-decoder';
+      if(i===5){td.className='log-verdict';td.dataset.verdict=verdict.group;}
+      if(i===6)td.className='detail';
       tr.append(td);
     }
     const detailRow=document.createElement('tr');
     detailRow.className='log-expanded-row';detailRow.id=detailId;
     detailRow.hidden=!open;detailRow.dataset.logDetail=key;
-    const cell=document.createElement('td');cell.colSpan=5;
+    const cell=document.createElement('td');cell.colSpan=7;
     const panel=document.createElement('div');panel.className='log-expanded-panel';
     const heading=document.createElement('strong');
     heading.textContent='Event details · '+String(e.kind||'Unknown');
@@ -1352,6 +1382,7 @@ $('log-radio').addEventListener('change',()=>{
   auditUi('log_radio',Number($('log-radio').value)+1||0);
   renderLogCaptureDiagnostics();refreshLogs();
 });
+$('log-decoder-result').addEventListener('change',()=>{refreshLogs();});
 $('log-noise').addEventListener('change',()=>{
   resetLogPages();
   auditUi('log_noise',$('log-noise').checked?1:0);

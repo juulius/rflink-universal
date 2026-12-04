@@ -49,7 +49,7 @@ class MobileLogUsability(unittest.TestCase):
                       "log-latest", "log-radio", "log-noise"]:
             self.assertIn(ident, parsed.ids)
         self.assertIn('max-width:750px', CSS)
-        self.assertIn('grid-template-areas:"event stream" "time radio" "details details"', CSS)
+        self.assertIn('grid-template-areas:"event stream" "time radio" "decoder verdict" "details details"', CSS)
         self.assertIn('.log-expanded-row[hidden]{display:none}', CSS)
         self.assertIn("row.classList.toggle('is-expanded',nowOpen)", JS)
         self.assertIn("if(open)tr.classList.add('is-expanded')", JS)
