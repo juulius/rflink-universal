@@ -12,12 +12,11 @@ bool NativeDecoder::install_user_library(const UserLibrary& library,std::string&
   return installed;
 }
 
-bool NativeDecoder::try_user_packet(RadioId radio,uint32_t frequency_hz,
+bool NativeDecoder::try_user_packet(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz,
                                     const uint8_t* bytes,size_t count,
                                     const RxPacketMetadata& quality) {
   DecodeResult result{};
-  const auto outcome=user_runtime_.match_packet(static_cast<uint8_t>(radio),
-                                                 frequency_hz,bytes,count,result);
+  const auto outcome=user_runtime_.match_capture(capture,result);
   if(outcome==UserRxOutcome::none)return false;
   if(outcome==UserRxOutcome::match)user_matches_.fetch_add(1,std::memory_order_relaxed);
   else user_ambiguous_.fetch_add(1,std::memory_order_relaxed);
@@ -65,24 +64,54 @@ size_t NativeDecoder::recent_events(RxRecentEvent* out,size_t max_count) const {
  return n;
 }
 
-void NativeDecoder::on_packet(RadioId radio,uint32_t frequency_hz,
-                              const uint8_t* bytes,size_t count){
-  on_packet_with_metadata(radio,frequency_hz,bytes,count,RxPacketMetadata{});
-}
-void NativeDecoder::on_packet_with_metadata(RadioId radio,uint32_t frequency_hz,
-                                           const uint8_t* bytes,size_t count,
-                                           const RxPacketMetadata& quality) {
- if (radio != RadioId::rf86830 || frequency_hz < 868200000 ||
-     frequency_hz > 868400000 || !bytes || count != 63) {
-   rejected_.fetch_add(1, std::memory_order_relaxed); return;
+void NativeDecoder::on_capture(const universal::RxCapture& c) {
+ using namespace universal;
+ capture_inputs_.fetch_add(1,std::memory_order_relaxed);
+ const auto* id=c.identity.radio_id.value();
+ const auto* hz=c.rf.frequency_hz.value();
+ const auto* phase=c.raw_metadata.capture_phase.value();
+ if(!id || *id>=3 || !hz || !*hz || *hz>UINT32_MAX || !phase ||
+    c.raw.kind()==EvidenceKind::none){
+   rejected_.fetch_add(1,std::memory_order_relaxed);return;
  }
+ const auto radio=static_cast<RadioId>(*id);
+ const auto frequency=static_cast<uint32_t>(*hz);
+ // FIFO bytes are not automatically framed packets. No old fixed-packet
+ // decoder or user recipe may consume an arbitrary streaming window.
+ if(c.raw.kind()==EvidenceKind::fifo_bytes && *phase=="carrier_associated_window"){
+   stream_inputs_.fetch_add(1,std::memory_order_relaxed);
+   unsupported_inputs_.fetch_add(1,std::memory_order_relaxed);
+   return; // common capture accepted; framing is a separate future codec
+ }
+ if(c.raw.kind()==EvidenceKind::signed_pulses_us && *phase=="filtered_pulses"){
+   decode_pulses(c,radio,frequency);return;
+ }
+ if(kIthoDecoder.input.accepts(c) || kRamsesDecoder.input.accepts(c)){
+   RxPacketMetadata q{};
+   const auto* r=c.quality.rssi_last_dbm.value();
+   const auto* l=c.quality.lqi.value();
+   const auto* f=c.quality.frequency_offset_hz.value();
+   if(r && l && f && *r>=-16384 && *r<=16383.5 && *l<=255 &&
+      *f>=INT32_MIN && *f<=INT32_MAX){
+     q.has_quality=true;q.rssi_dbm_x2=static_cast<int16_t>(*r*2);
+     q.lqi=static_cast<uint8_t>(*l);q.frequency_offset_hz=static_cast<int32_t>(*f);
+   }
+   decode_packet(c,radio,frequency,q);return;
+ }
+ rejected_.fetch_add(1,std::memory_order_relaxed);
+ unsupported_inputs_.fetch_add(1,std::memory_order_relaxed);
+}
+void NativeDecoder::decode_packet(const universal::RxCapture& capture,RadioId radio,
+                                   uint32_t frequency_hz,const RxPacketMetadata& quality) {
+ const auto* bytes=capture.raw.bytes();
+ const auto count=capture.raw.count();
  packet_inputs_.fetch_add(1, std::memory_order_relaxed);
  // Both protocol families share a preamble; do not classify RF noise as RF messages.
  static const uint8_t prefix[] = {0x00,0xB3,0x2A,0xAB,0x2A};
  bool possible=true;
  for(size_t i=0;i<sizeof(prefix);++i) if(bytes[i]!=prefix[i]){possible=false;break;}
  if (!possible){
-   if(try_user_packet(radio,frequency_hz,bytes,count,quality))return;
+   if(try_user_packet(capture,radio,frequency_hz,bytes,count,quality))return;
    unknown_.fetch_add(1,std::memory_order_relaxed);
    unknown_prefix_.fetch_add(1,std::memory_order_relaxed);
    // 1=expected legacy preamble absent. No packet bytes/keys in the log.
@@ -110,32 +139,31 @@ void NativeDecoder::on_packet_with_metadata(RadioId radio,uint32_t frequency_hz,
    record_event(radio,EventKind::itho,count,0,false,nullptr,bytes,frequency_hz,&quality);
    return;
  }
- if(try_user_packet(radio,frequency_hz,bytes,count,quality))return;
+ if(try_user_packet(capture,radio,frequency_hz,bytes,count,quality))return;
  unknown_.fetch_add(1,std::memory_order_relaxed);
  unknown_decode_.fetch_add(1,std::memory_order_relaxed);
  // 2=legacy preamble present, neither Itho nor RAMSES decoder accepted.
  record_event(radio,EventKind::unknown_packet,count,2,false,nullptr,bytes,frequency_hz,&quality);
 }
-void NativeDecoder::on_pulses(RadioId radio, uint32_t frequency_hz,
-                              const int32_t* durations_us, size_t count) {
+void NativeDecoder::decode_pulses(const universal::RxCapture& capture,RadioId radio,uint32_t frequency_hz) {
+ const auto* durations_us=capture.raw.pulses();
+ const auto count=capture.raw.count();
  if (!durations_us || count<2 || count>1024) {
    rejected_.fetch_add(1,std::memory_order_relaxed); return;
  }
- if(radio==RadioId::rf43342 && frequency_hz==433420000){
-   pulses_a_.fetch_add(1,std::memory_order_relaxed);
- }else if(radio==RadioId::rf43392 && frequency_hz==433920000){
-   pulses_b_.fetch_add(1,std::memory_order_relaxed);
- }else {rejected_.fetch_add(1,std::memory_order_relaxed);return;}
+ // Legacy counters describe physical radio slots, not decoder eligibility.
+ if(radio==RadioId::rf43342)pulses_a_.fetch_add(1,std::memory_order_relaxed);
+ else if(radio==RadioId::rf43392)pulses_b_.fetch_add(1,std::memory_order_relaxed);
  DecodeResult decoded{};
- const auto outcome=user_runtime_.match_raw(static_cast<uint8_t>(radio),frequency_hz,
-                                             durations_us,count,decoded);
+ const auto outcome=user_runtime_.match_capture(capture,decoded);
  if(outcome==UserRxOutcome::match)user_matches_.fetch_add(1,std::memory_order_relaxed);
  else if(outcome==UserRxOutcome::ambiguous)user_ambiguous_.fetch_add(1,std::memory_order_relaxed);
  // Built-in v0.6.6 433 MHz weather codecs are receive-only and require
  // valid sensor bounds + CRC/checksum. User RX recipes take precedence.
  // Do not disclose the sensor identity or readings through generic logs.
  rflink::weather433::Measurement weather{};
- if(outcome==UserRxOutcome::none && radio==RadioId::rf43392)
+ if(outcome==UserRxOutcome::none && (kAcuriteDecoder.input.accepts(capture) ||
+                                    kFineOffsetDecoder.input.accepts(capture)))
    weather=rflink::weather433::decode(durations_us,count,frequency_hz);
  EventKind kind=EventKind::raw_pulses;
  if(outcome==UserRxOutcome::match)kind=EventKind::user_match;
@@ -154,11 +182,19 @@ void NativeDecoder::on_pulses(RadioId radio, uint32_t frequency_hz,
  // Use existing decoder dispatch; a timing candidate never overrides a
  // checksummed weather match or a user recipe. No claimed device identity.
  uint16_t repeat=0;
- if(radio==RadioId::rf43392){
-   const auto frame=kind==EventKind::raw_pulses
+ {
+   const auto slot=static_cast<uint8_t>(radio);
+   const auto* epoch=capture.identity.rx_epoch.value();
+   if(bool(epoch)!=doorbell_epoch_known_[slot] || (epoch && *epoch!=doorbell_epoch_[slot])){
+     doorbell_repeat_[slot]={};
+     doorbell_epoch_known_[slot]=bool(epoch);
+     doorbell_epoch_[slot]=epoch?*epoch:0;
+   }
+   const auto frame=kind==EventKind::raw_pulses &&
+     (kByronDecoder.input.accepts(capture) || kDoorbellDecoder.input.accepts(capture))
      ?doorbell433::decode(durations_us,count,frequency_hz):doorbell433::Frame{};
    const auto clock=uptime_provider_.load(std::memory_order_relaxed);
-   repeat=doorbell_repeat_.observe(frame,clock?clock():0,clock!=nullptr)?1:0;
+   repeat=doorbell_repeat_[slot].observe(frame,clock?clock():0,clock!=nullptr)?1:0;
    if(frame.protocol==doorbell433::Protocol::byron_sx)kind=EventKind::byron_sx_candidate;
    else if(frame.protocol==doorbell433::Protocol::doorbell32)kind=EventKind::doorbell32_candidate;
  }
@@ -171,6 +207,9 @@ void NativeDecoder::on_pulses(RadioId radio, uint32_t frequency_hz,
 DecodeCounters NativeDecoder::snapshot() const {
  DecodeCounters d{};
  d.packet_inputs=packet_inputs_.load(std::memory_order_relaxed);
+ d.capture_inputs=capture_inputs_.load(std::memory_order_relaxed);
+ d.stream_inputs=stream_inputs_.load(std::memory_order_relaxed);
+ d.unsupported_inputs=unsupported_inputs_.load(std::memory_order_relaxed);
  d.pulse_inputs_43342=pulses_a_.load(std::memory_order_relaxed);
  d.pulse_inputs_43392=pulses_b_.load(std::memory_order_relaxed);
  d.itho_messages=itho_.load(std::memory_order_relaxed);

@@ -222,6 +222,19 @@ struct Pending433Capture {
   rflink::RssiEvidence rssi{};
 };
 static Pending433Capture pending433{};
+static rflink::NativeDecoder* rx_decoder=nullptr;
+static void enrich_decoder_capture(rflink::universal::RxCapture& c){
+  using namespace rflink::universal;
+  const auto* radio=c.identity.radio_id.value();
+  if(!pending433.active || !radio || *radio!=pending433.radio)return;
+  c.identity.rx_epoch.set(pending433.evidence.epoch,State::reported,"rmt_completion_metadata");
+  c.identity.callback_sequence.set(pending433.evidence.callback_sequence,State::reported,"rmt_completion_metadata");
+  c.time.observed_at_us.set(pending433.evidence.completion_us,State::reported,"rmt_completion_callback");
+  c.time.time_basis.set("rmt_completion_callback",State::reported,"receiver_adapter");
+  project_rssi(c.quality,pending433.rssi);
+  c.integrity.capture_state.set("complete_window",State::reported,"rmt_completion");
+  c.raw_metadata.original_format.set("signed_pulses_us",State::reported,"filtered_decoder_input");
+}
 static int32_t* pending433_pulses=nullptr; // refreshed after each FIFO lease
 static void log_rx_observer(void* ctx,rflink::RadioId radio,
                             rflink::EventKind kind,size_t count,
@@ -723,8 +736,17 @@ void radio_rx_task(void*) {
         const auto pre=w.trigger_offset>=w.offset?w.trigger_offset-w.offset:UINT64_MAX;
         const auto rssi=rx868stream->capture_rssi(w.epoch,w.trigger_offset,
           pre<w.size?w.size-static_cast<size_t>(pre):0);
-        if(!event_logs)return;
         const auto observed_us=static_cast<uint64_t>(esp_timer_get_time());
+        // Decoder input is independent of diagnostic retention availability.
+        if(rx_decoder){
+          using namespace rflink::universal;
+          auto& capture=rx_decoder->begin_input(rflink::RadioId::rf86830,868299900u,
+            w.size<=w.bytes.size()?RxRawView::packed(EvidenceKind::fifo_bytes,w.bytes.data(),w.size):RxRawView{},
+            "carrier_associated_window","fsk2");
+          describe_fifo_window(capture,w,observed_us,rssi);
+          rx_decoder->on_capture(capture);
+        }
+        if(!event_logs)return;
         const auto ms=static_cast<uint32_t>(observed_us/1000); // consumer time, NOT on-air time
         const auto seq=event_logs->push(rflink::LogStream::signal,
           rflink::LogCode::rx868_fifo_stream_raw,ms,2,rflink::LogSeverity::info,
@@ -975,6 +997,8 @@ extern "C" void app_main(void) {
     }
   }else ESP_LOGE("rflink","SPI init: %s",esp_err_to_name(e));
   static rflink::NativeDecoder decoder;
+  rx_decoder=&decoder;
+  decoder.set_capture_context_provider(&enrich_decoder_capture);
   // Load only after NVS init and before the RX worker is created. A
   // corrupt/missing library must not stop healthy physical radio reception.
   // Recovered banks remain read-only; no TX permissions are restored.

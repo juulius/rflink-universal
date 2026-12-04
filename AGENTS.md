@@ -69,6 +69,13 @@ Build a reliable, self-contained RF gateway based on ESP32-S3 N16R8 and **three 
 - Write numbered, actionable setup steps; expand acronyms at first use; label examples as examples; include troubleshooting and expected outcomes.
 - Keep board design files and the BOM under [hardware/](hardware/README.md) when verified. No fabricated quantities, pinouts or build instructions.
 
+## Decoder architecture — one input and configuration model
+
+- All live decoder dispatch consumes the existing typed `RxCapture` independent of receiver transport. A codec declares evidence type, processing phase, modulation, frequency bounds and length constraints in the same `DecoderInputConfig` as user recipes. Do not select by RMT/FIFO driver or create separate 433/868 decoder libraries.
+- Preserve original waveform evidence, filtered derivatives and fixed packets versus stream windows. Never pass an arbitrary FIFO window as a complete packet; framing and validation belong to compatible codecs. Acquisition continues when diagnostic storage is unavailable.
+- Use one decoder catalog and configuration workflow for built-in and custom decoders; different protocol parameters are allowed. Keep device profiles separate. Reuse existing user VM, `DecodeResult`, NVS and log/event model; converge built-in results before adding a device-specific UI or a second API. A configuration that cannot execute on the active profile must be explicit, not silently enabled.
+- Temporary driver callbacks belong only in the common adapter. Retire direct decoder methods and duplicate recipe dispatch checks as each caller moves to the unified input. Keep release-channel fallbacks and tests until the replacement is verified.
+
 ## Development focus — avoid complexity without an end result
 
 - The [active roadmap](docs/RX_LOGGING_ROADMAP.md) is the single work order. The [status page](docs/V0_7_STATUS.md) records current evidence; historical documents are not competing backlogs. Technical contracts and safety gates still apply.

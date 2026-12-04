@@ -21,6 +21,10 @@ These are vertical slices, not six mandatory global migrations. A first RX-only 
 
 Build 88 captured a time-correlated burst of repeated 32-bit PWM frames. Implement the two RX-only doorbell candidates (Byron SX and Doorbell32) via the existing decoder path now; use their log names and repeat status in the next labeled test instead of asking the owner to compare anonymous RAW manually. Do not equate protocol shape with verified device identity. Continue the acceptance tests and independent 868 follow-up.
 
+## Decoder input consolidation (owner direction)
+
+Before expanding the protocol library further, use `RxCapture` as the real common decoder entry, with a single input configuration shared by native codecs and user recipes. Retain the existing VM, NVS and codecs; no second engine. Streaming FIFO must enter the common decoder boundary independently of retention, but cannot be sent to a fixed-packet codec without validated framing. Keep one log record per acquisition. Next complete native/user result parity and a single catalog/configuration screen using the existing library, then add additional protocols. Do not claim that common dispatch means stream framing or persistent user-facing configuration is finished. Remove obsolete entry implementations and update dependency tests; only remove transitional driver callbacks after all producers migrate. #293 is the doorbell prerequisite.
+
 ## Immediate board test
 
 - Install the intended validated Experimental release containing #290 through the existing Builder; preserve recovery image and exact board/SPI settings. Verify reported version rather than assuming a merge installed it.
