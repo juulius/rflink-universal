@@ -9,6 +9,8 @@
 #include "rflink_ook_rx.hpp"
 #include "rflink_native_decoder.hpp"
 #include "rflink_decoder_catalog.hpp"
+#include "rflink_decoder_edit.hpp"
+#include "rflink_user_library_nvs.hpp"
 #include "rflink_radio_manager.hpp"
 #include "rflink_web_ota.hpp"
 #include "rflink_universal_rx_telemetry.hpp"
@@ -78,6 +80,7 @@ static rflink::NativeDecoder* decoder_stats_provider=nullptr;
 // Boot-owned immutable library; published with the existing radio providers.
 static const rflink::UserLibrary* decoder_library_provider=nullptr;
 static bool decoder_library_installed=false;
+static uint32_t decoder_boot_generation=0;
 static rflink::LogStore* log_provider=nullptr;
 static rflink::DetailStore* detail_provider=nullptr;
 static rflink::RadioManager* manager_provider=nullptr;
@@ -142,7 +145,7 @@ static uint16_t web_endpoint_id(const char* path){
     "/api/led", "/api/events", "/api/events.csv", "/api/mqtt/status",
     "/api/mqtt/config", "/api/ota", "/setup", "/api/radio/capture",
     "/api/diagnostics/868-sync", "/api/diagnostics/868-sync.csv",
-    "/api/diagnostics/868-replay"
+    "/api/diagnostics/868-replay", "/api/decoders/manage"
   };
   for(size_t i=0;i<sizeof(routes)/sizeof(routes[0]);++i){
     const size_t size=strlen(routes[i]);
@@ -1882,6 +1885,99 @@ static bool browser_json_write(httpd_req_t* req) {
   const size_t n=sizeof(expected)-1;
   return strncmp(type,expected,n)==0 && (type[n]=='\0' || type[n]==';');
 }
+// Authorized, explicit management requests only. The RX worker retains its
+// boot library. Save and verified readback complete before reporting success.
+static std::string decoder_saved_json(const rflink::UserLibrary& lib,uint32_t generation,
+                                     bool writable,bool saved){
+  std::string out="{\"generation\":"+std::to_string(generation)+
+    ",\"boot_generation\":"+std::to_string(decoder_boot_generation)+
+    ",\"restart_required\":"+(generation!=decoder_boot_generation?"true":"false")+
+    ",\"writable\":"+(writable?"true":"false")+",\"saved\":"+(saved?"true":"false")+",\"decoders\":[";
+  bool first=true;
+  for(const auto& d:lib.decoders()){
+    std::unique_ptr<cJSON,decltype(&cJSON_Delete)> row(cJSON_CreateObject(),cJSON_Delete);
+    if(!row)return "{}";
+    if(!cJSON_AddStringToObject(row.get(),"id",d.id.c_str()) ||
+       !cJSON_AddStringToObject(row.get(),"name",d.name.c_str()) ||
+       !cJSON_AddNumberToObject(row.get(),"radio",d.radio) ||
+       !cJSON_AddStringToObject(row.get(),"kind",d.kind==rflink::FrameKind::PACKET?"packet":"raw") ||
+       !cJSON_AddBoolToObject(row.get(),"enabled",d.enabled))return "{}";
+    std::unique_ptr<char,decltype(&cJSON_free)> encoded(cJSON_PrintUnformatted(row.get()),cJSON_free);
+    if(!encoded)return "{}";
+    if(!first)out+=',';
+    first=false;out+=encoded.get();
+  }
+  return out+"]}";
+}
+static esp_err_t decoder_manage_post(httpd_req_t* req){
+  if(!key_ok(req) || !browser_json_write(req))
+    return send_api_error(req,HTTPD_403_FORBIDDEN,"Management key and same-origin JSON required");
+  if(!radio_providers_published.load(std::memory_order_acquire) ||
+     !startup_complete_published.load(std::memory_order_acquire) || ota_busy.load())
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Wait for startup or OTA to finish");
+  if(req->content_len<=0 || req->content_len>9216)
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Invalid decoder request size");
+  std::string body(static_cast<size_t>(req->content_len),'\0');
+  size_t offset=0;int timeouts=0;
+  while(offset<body.size()){
+    const int n=httpd_req_recv(req,&body[offset],body.size()-offset);
+    if(n==HTTPD_SOCK_ERR_TIMEOUT && ++timeouts<=3)continue;
+    if(n<=0)return ESP_FAIL;
+    offset+=static_cast<size_t>(n);
+  }
+  if(body.find('\0')!=std::string::npos || body.find("\\u0000")!=std::string::npos)
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Invalid JSON text");
+  std::unique_ptr<cJSON,decltype(&cJSON_Delete)> json(cJSON_ParseWithLength(body.data(),body.size()),cJSON_Delete);
+  if(!json)return send_api_error(req,HTTPD_400_BAD_REQUEST,"Malformed JSON");
+  const auto get=[&](const char* key)->const cJSON*{return cJSON_GetObjectItemCaseSensitive(json.get(),key);};
+  const auto str=[&](const char* key)->std::string{
+    const auto* item=get(key);return cJSON_IsString(item) && item->valuestring?item->valuestring:"";
+  };
+  const auto op=str("op");
+  if(op!="list" && op!="enable" && op!="disable" && op!="rename" && op!="remove" &&
+     op!="create" && op!="replace")
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Unsupported decoder operation");
+  rflink::UserLibrary library;
+  std::string error;
+  const auto loaded=rflink::UserLibraryNvs::load(library,error);
+  using Code=rflink::UserLibraryReadCode;
+  const bool writable=loaded.code==Code::empty || loaded.code==Code::ready;
+  if(!writable && loaded.code!=Code::recovered)
+    return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"Decoder storage unavailable; no reset performed");
+  if(op=="list"){
+    const auto result=decoder_saved_json(library,loaded.generation,writable,false);
+    return reply(req,"application/json",result.c_str());
+  }
+  if(!writable)return send_api_error(req,HTTPD_400_BAD_REQUEST,"Recovered storage is read-only");
+  const auto* gen=get("generation");
+  if(!cJSON_IsNumber(gen) || gen->valuedouble!=double(loaded.generation))
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Library changed; reload before saving");
+  uint8_t radio=255;
+  auto kind=rflink::FrameKind::RAW;
+  if(op=="create" || op=="replace"){
+    const auto* r=get("radio");const auto k=str("kind");
+    if(!cJSON_IsNumber(r) || r->valuedouble<0 || r->valuedouble>2 ||
+       r->valuedouble!=r->valueint || (k!="raw" && k!="packet"))
+      return send_api_error(req,HTTPD_400_BAD_REQUEST,"Invalid input configuration");
+    radio=static_cast<uint8_t>(r->valueint);
+    kind=k=="packet"?rflink::FrameKind::PACKET:rflink::FrameKind::RAW;
+  }
+  constexpr bool fixed_packet=
+#if (defined(RFLINK_ENABLE_STREAM_868) && RFLINK_ENABLE_STREAM_868) || (defined(RFLINK_ENABLE_SYNC_868_BENCH) && RFLINK_ENABLE_SYNC_868_BENCH)
+    false;
+#else
+    true;
+#endif
+  if(!rflink::edit_decoder(library,op,str("id"),str("name"),radio,kind,str("samples"),fixed_packet,error))
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,error.empty()?"Decoder edit rejected":error.substr(0,200).c_str());
+  // Existing library backend rechecks generation and validates/readbacks the
+  // complete snapshot. Do not retry automatically after an ambiguous failure.
+  uint32_t committed=0;
+  if(!rflink::UserLibraryNvs::save(library,loaded.generation,committed,error))
+    return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"Save not confirmed; reload saved library before retrying");
+  const auto result=decoder_saved_json(library,committed,true,true);
+  return reply(req,"application/json",result.c_str());
+}
 // Frontend-only audit. No arbitrary strings or request bodies enter the ring.
 static esp_err_t web_ui_event_post(httpd_req_t* req){
   if(!log_provider)return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"Log store unavailable");
@@ -2623,7 +2719,7 @@ static bool start_http(){
   httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();
   // The httpd server also performs diagnostic export and OTA. Keep headroom
   // for ESP-IDF HTTP internals and callback frames, even under heavy RX.
-  cfg.stack_size=16384;cfg.max_uri_handlers=30;cfg.recv_wait_timeout=10;
+  cfg.stack_size=16384;cfg.max_uri_handlers=31;cfg.recv_wait_timeout=10;
   esp_err_t result=httpd_start(&server,&cfg);
   if(result!=ESP_OK){ESP_LOGE(TAG,"HTTP server failed: %s",esp_err_to_name(result));return false;}
   httpd_uri_t root={};root.uri="/";root.method=HTTP_GET;root.handler=native_index_get;
@@ -2650,6 +2746,7 @@ static bool start_http(){
   httpd_uri_t events_csv{};events_csv.uri="/api/events.csv";events_csv.method=HTTP_GET;events_csv.handler=events_csv_get;
   httpd_uri_t mqtt_get{};mqtt_get.uri="/api/mqtt/status";mqtt_get.method=HTTP_GET;mqtt_get.handler=mqtt_status_get;
   httpd_uri_t mqtt_post{};mqtt_post.uri="/api/mqtt/config";mqtt_post.method=HTTP_POST;mqtt_post.handler=mqtt_config_post;
+  httpd_uri_t decoder_manage{};decoder_manage.uri="/api/decoders/manage";decoder_manage.method=HTTP_POST;decoder_manage.handler=decoder_manage_post;
   if(httpd_register_uri_handler(server,&root)!=ESP_OK ||
      httpd_register_uri_handler(server,&advanced)!=ESP_OK ||
      httpd_register_uri_handler(server,&legacy)!=ESP_OK ||
@@ -2674,6 +2771,7 @@ static bool start_http(){
      httpd_register_uri_handler(server,&events_csv)!=ESP_OK ||
      httpd_register_uri_handler(server,&mqtt_get)!=ESP_OK ||
      httpd_register_uri_handler(server,&mqtt_post)!=ESP_OK ||
+     httpd_register_uri_handler(server,&decoder_manage)!=ESP_OK ||
      httpd_register_err_handler(server,HTTPD_404_NOT_FOUND,&native_unknown_uri)!=ESP_OK){
     httpd_stop(server);server=nullptr;return false;
   }
@@ -2769,8 +2867,8 @@ void rflink_set_sync_868_live_provider(rflink::Sync868LiveDecoder* decoder) {
 void rflink_set_ook_stats_providers(rflink::OokPulseReceiver* a, rflink::OokPulseReceiver* b){ook_stats_a=a;ook_stats_b=b;}
 
 void rflink_set_decoder_stats_provider(rflink::NativeDecoder* decoder){decoder_stats_provider=decoder;}
-void rflink_set_decoder_library_provider(const rflink::UserLibrary* library,bool installed){
-  decoder_library_provider=library;decoder_library_installed=installed;
+void rflink_set_decoder_library_provider(const rflink::UserLibrary* library,bool installed,uint32_t generation){
+  decoder_library_provider=library;decoder_library_installed=installed;decoder_boot_generation=generation;
 }
 
 void rflink_set_rx_worker_cycles_provider(const std::atomic<uint32_t>* counter){worker_cycles_provider=counter;}
