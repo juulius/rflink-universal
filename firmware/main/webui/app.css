@@ -315,3 +315,9 @@ input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
   .sync868-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sync868-controls button{flex:1 1 125px}
 }
+
+/* Compact shared decoder library, using the existing responsive card grid. */
+.decoder-card .card-title{flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.decoder-card .card-title h2{font-size:15px;overflow-wrap:anywhere}
+.decoder-card .info-row{padding:7px 0}
+.decoder-card>p{margin:0 0 10px}

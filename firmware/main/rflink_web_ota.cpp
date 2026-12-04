@@ -8,6 +8,7 @@
 #include "rflink_rmt_rx.hpp"
 #include "rflink_ook_rx.hpp"
 #include "rflink_native_decoder.hpp"
+#include "rflink_decoder_catalog.hpp"
 #include "rflink_radio_manager.hpp"
 #include "rflink_web_ota.hpp"
 #include "rflink_universal_rx_telemetry.hpp"
@@ -74,6 +75,9 @@ static rflink::Cc1101Sync868BenchRx* sync_bench_provider=nullptr;
 static rflink::OokPulseReceiver* ook_stats_a=nullptr;
 static rflink::OokPulseReceiver* ook_stats_b=nullptr;
 static rflink::NativeDecoder* decoder_stats_provider=nullptr;
+// Boot-owned immutable library; published with the existing radio providers.
+static const rflink::UserLibrary* decoder_library_provider=nullptr;
+static bool decoder_library_installed=false;
 static rflink::LogStore* log_provider=nullptr;
 static rflink::DetailStore* detail_provider=nullptr;
 static rflink::RadioManager* manager_provider=nullptr;
@@ -306,7 +310,7 @@ static std::string rssi_status_json(unsigned radio,bool supported,
     ",\"sample_min_interval_us\":"+(supported?std::to_string(rflink::RssiHistory::kIntervalUs):std::string("null"))+
     ",\"method\":\"cc1101_register_nominal\"}";
 }
-static std::string status_snapshot_json(){
+static std::string status_snapshot_json(bool include_decoder_catalog){
   const esp_app_desc_t* app=esp_app_get_description();
   const std::string raw_version=app->version;
   const std::string friendly_version=firmware_display_version(app->version);
@@ -610,12 +614,30 @@ static std::string status_snapshot_json(){
     snapshot+=",\"rx_migration\":";
     snapshot+=radio_ready && migration_provider
       ?rflink::universal::migration_snapshot_json(migration_provider->snapshot()):"null";
+    if(include_decoder_catalog){
+      const rflink::CatalogReceivers receivers{radio_ready && decoder_stats_provider,
+        !stream_868_build && !sync_868_build,{{a.listening,b.listening,current_868_listening}},
+        {{rflink::rf_profile(rflink::RfProfileId::ook_43342_pulses).frequency_hz,
+          rflink::rf_profile(rflink::RfProfileId::ook_43392_pulses).frequency_hz,
+          rflink::rf_profile(stream_868_build?rflink::RfProfileId::stream_868_rx:
+            sync_868_build?rflink::RfProfileId::sync_868_bench:rflink::RfProfileId::itho_868_packet).frequency_hz}}};
+      snapshot+=",\"decoder_catalog\":"+rflink::decoder_catalog_json(receivers,
+        radio_ready?decoder_library_provider:nullptr,dc.user_library_storage_state,
+        radio_ready && decoder_library_installed);
+    }
     snapshot+='}';
   }
   return snapshot;
 }
+static std::string status_snapshot_json(){
+  return status_snapshot_json(false);
+}
 static esp_err_t status_get(httpd_req_t* req){
-  const auto body=status_snapshot_json();
+  char query[80]{},value[8]{};
+  const bool catalog=httpd_req_get_url_query_str(req,query,sizeof(query))==ESP_OK &&
+    httpd_query_key_value(query,"decoder_catalog",value,sizeof(value))==ESP_OK &&
+    strcmp(value,"1")==0;
+  const auto body=catalog?status_snapshot_json(true):status_snapshot_json();
   return reply(req,"application/json",body.c_str());
 }
 static const char* event_kind_name(rflink::EventKind kind){
@@ -1888,7 +1910,7 @@ static esp_err_t web_ui_event_post(httpd_req_t* req){
     "ota_confirm","ota_result","api_client_error","radio_inspect"
   };
   constexpr const char* pages[]={
-    "status","devices","logs","learn","diagnostics","settings"
+    "status","devices","logs","learn","diagnostics","settings","decoders"
   };
   uint16_t action_id=0,page_id=0;
   if(cJSON_IsString(action)&&action->valuestring)
@@ -2747,6 +2769,9 @@ void rflink_set_sync_868_live_provider(rflink::Sync868LiveDecoder* decoder) {
 void rflink_set_ook_stats_providers(rflink::OokPulseReceiver* a, rflink::OokPulseReceiver* b){ook_stats_a=a;ook_stats_b=b;}
 
 void rflink_set_decoder_stats_provider(rflink::NativeDecoder* decoder){decoder_stats_provider=decoder;}
+void rflink_set_decoder_library_provider(const rflink::UserLibrary* library,bool installed){
+  decoder_library_provider=library;decoder_library_installed=installed;
+}
 
 void rflink_set_rx_worker_cycles_provider(const std::atomic<uint32_t>* counter){worker_cycles_provider=counter;}
 void rflink_set_universal_migration_provider(const rflink::universal::MigrationTelemetry* telemetry){migration_provider=telemetry;}

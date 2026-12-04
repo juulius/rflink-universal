@@ -43,9 +43,10 @@ class NativeUIShellTests(unittest.TestCase):
 
     def test_full_navigation_and_real_native_read_only_pages(self):
         self.assertEqual(self.nodes.pages,{
-            'status','devices','logs','learn','diagnostics','settings'})
+            'status','devices','logs','learn','diagnostics','settings','decoders'})
         self.assertIn('data-page="status"',PAGE)
         self.assertIn('data-page="devices"',PAGE)
+        self.assertIn('data-page="decoders"',PAGE)
         self.assertIn('data-page="logs"',PAGE)
         self.assertIn('data-page="learn"',PAGE)
         self.assertIn('data-page="diagnostics"',PAGE)

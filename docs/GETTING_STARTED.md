@@ -313,3 +313,7 @@ The Experimental receiver distinguishes current channel RSSI (Received Signal St
 ### Test the doorbell decoders (Experimental)
 
 Open Logs > Radio > 433.92 MHz after installing a validated build containing the native doorbell increment. Press a known doorbell several times, with pauses, and look for **Byron SX (doorbell candidate)** or **Doorbell32 (doorbell candidate)**. A single timing match and a repeated matching code are distinguished; neither is an enrolled device or checksum-verified message. Export the universal CSV promptly and note the action times. No TX is enabled. Existing original RAW details remain available.
+
+### Inspect the decoder library
+
+Open **Decoders** in the RFLink menu (local or Builder Ingress). The same cards show built-in and custom recipes, RF input requirements and receiver availability. **Ready for RX** does not mean a physical device has been verified. **Needs packet framing** means fixed-packet decoders cannot yet consume Experimental streaming FIFO windows. Custom recipe names and codes are not included in public status. The page is read-only; edits and device enrollment are not implemented yet.

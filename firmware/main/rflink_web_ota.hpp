@@ -20,6 +20,9 @@ void rflink_set_ook_stats_providers(rflink::OokPulseReceiver* a, rflink::OokPuls
 
 namespace rflink {class NativeDecoder;}
 void rflink_set_decoder_stats_provider(rflink::NativeDecoder* decoder);
+namespace rflink {class UserLibrary;}
+// Boot-owned, immutable until reset; published with the other providers.
+void rflink_set_decoder_library_provider(const rflink::UserLibrary* library,bool installed);
 
 namespace rflink {class RadioManager;}
 void rflink_set_manager_provider(rflink::RadioManager* manager);
