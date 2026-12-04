@@ -54,9 +54,13 @@ Native decoder dispatch now consumes `RxCapture`; previous pulse/packet driver e
 
 Native codecs and the user VM now return the existing `DecodeResult` with explicit verdict and integrity. One synchronous trusted internal result callback and one redacted legacy event projection replace separate packet/pulse outcome emission. RAMSES and weather checksums, structural Itho, user recipe acceptance and timing-only doorbell candidates are distinct. A RAMSES/Itho collision retains established precedence and a collision flag; timing-only candidates have no established identity or action. No payloads, identifiers or measurements added to unauthenticated diagnostics. No new persistent format, storage, receiver or TX behavior. Streaming windows remain unsupported until framing. The common catalog/editor and device integration are separate next work; physical acceptance remains pending.
 
-## Decoder catalog — source pending CI
+## Decoder catalog — merged, board validation pending
 
 The new Decoders page reads one on-demand, versioned catalog from the existing status API in local and Ingress views. Native descriptors and the existing immutable boot user library supply the same input fields; custom names/IDs and RF data are not exposed. Configured, installed, compatible and receiver-listening states are separate. Fixed-packet recipes are explicitly not ready on Experimental continuous FIFO. This is a real read-only overview, not a new storage model or working editor. Editing, device enrollment and hardware validation remain open. PR #296 is merged with all final workflows green.
+
+## Custom decoder management — source pending CI
+
+The existing Decoders page now offers explicit authorized load, create/replace RX-only drafts from labelled example lines, rename, enable/disable and delete of unreferenced disabled recipes. Writes use the existing generation-checked A/B NVS backend and replay validation. The active boot library remains immutable: successful saves apply after a manual restart, not during reception. Fixed-packet recipes cannot be newly enabled on the Experimental streaming profile. Public catalog remains redacted; the explicit management response lists saved names and settings without programs or raw examples. Built-in settings, automatic capture wizard, arbitrary VM editing and live apply are not implemented. #297 is merged with four green workflows. Board validation remains open.
 
 ## Next gate
 

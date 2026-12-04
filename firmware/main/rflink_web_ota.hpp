@@ -22,7 +22,7 @@ namespace rflink {class NativeDecoder;}
 void rflink_set_decoder_stats_provider(rflink::NativeDecoder* decoder);
 namespace rflink {class UserLibrary;}
 // Boot-owned, immutable until reset; published with the other providers.
-void rflink_set_decoder_library_provider(const rflink::UserLibrary* library,bool installed);
+void rflink_set_decoder_library_provider(const rflink::UserLibrary* library,bool installed,uint32_t generation);
 
 namespace rflink {class RadioManager;}
 void rflink_set_manager_provider(rflink::RadioManager* manager);

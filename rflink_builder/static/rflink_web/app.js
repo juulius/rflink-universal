@@ -97,6 +97,7 @@ function markStatus(el,label,level){
 }
 function showPage(page){
   if(!pages.some(p=>p.dataset.view===page))return;
+  if(currentPage==='decoders' && page!=='decoders')resetDecoderEditor();
   currentPage=page;
   auditUi('page_open');
   for(const section of pages)section.classList.toggle('active',section.dataset.view===page);
@@ -274,6 +275,73 @@ function renderDecoderCatalog(s){
   }
 }
 $('decoder-refresh').addEventListener('click',refreshStatus);
+let savedDecoderLibrary=null,decoderEditBusy=false;
+function resetDecoderEditor(){
+  savedDecoderLibrary=null;
+  $('decoder-key').value='';$('decoder-samples').value='';
+  $('decoder-select').replaceChildren();$('decoder-id').value='';$('decoder-name').value='';
+  $('decoder-edit-panel').hidden=true;$('decoder-edit-feedback').textContent='';
+}
+function selectedDecoder(){
+  return savedDecoderLibrary?.decoders.find(d=>d.id===$('decoder-select').value);
+}
+function updateDecoderEditor(){
+  const d=selectedDecoder(),writable=savedDecoderLibrary?.writable===true&&!decoderEditBusy;
+  $('decoder-id').readOnly=!!d;
+  $('decoder-create').disabled=!writable||!!d;
+  $('decoder-replace').disabled=!writable||!d||d.enabled;
+  $('decoder-rename').disabled=!writable||!d;
+  $('decoder-toggle').disabled=!writable||!d;
+  $('decoder-toggle').textContent=d?.enabled?'Disable on restart':'Enable on restart';
+  $('decoder-remove').disabled=!writable||!d||d.enabled;
+}
+$('decoder-select').addEventListener('change',()=>{
+  const d=selectedDecoder();
+  $('decoder-id').value=d?.id||'';$('decoder-name').value=d?.name||'';
+  $('decoder-radio').value=String(d?.radio??1);$('decoder-kind').value=d?.kind||'raw';
+  $('decoder-samples').value='';updateDecoderEditor();
+});
+async function decoderManage(op){
+  if(decoderEditBusy)return;
+  const key=$('decoder-key').value,feedback=$('decoder-edit-feedback');
+  if(key.length<12||key.length>64){feedback.textContent='Enter the existing RFLink OTA password.';return;}
+  if(op!=='list'&&!savedDecoderLibrary)return;
+  const d=selectedDecoder(),payload={op,generation:savedDecoderLibrary?.generation,
+    id:$('decoder-id').value,name:$('decoder-name').value,
+    radio:Number($('decoder-radio').value),kind:$('decoder-kind').value,samples:$('decoder-samples').value};
+  if(op==='remove'&&!window.confirm('Delete this disabled custom decoder?'))return;
+  if(op==='replace'&&!window.confirm('Replace the saved rules using these examples?'))return;
+  if(op!=='create'&&op!=='replace'){delete payload.radio;delete payload.kind;delete payload.samples;}
+  if(op!=='rename'&&op!=='create'&&op!=='replace')delete payload.name;
+  if(op==='list')delete payload.id;
+  decoderEditBusy=true;updateDecoderEditor();$('decoder-load').disabled=true;
+  feedback.textContent='Checking saved library…';
+  try{
+    const result=await api('api/decoders/manage',{method:'POST',headers:{'Content-Type':'application/json','X-RFLink-Update-Key':key},body:JSON.stringify(payload)});
+    if(!Array.isArray(result.decoders)||!Number.isInteger(result.generation))throw new Error('Invalid library response');
+    if(currentPage!=='decoders')return;
+    savedDecoderLibrary=result;
+    const select=$('decoder-select');select.replaceChildren();
+    const fresh=document.createElement('option');fresh.value='';fresh.textContent='New decoder';select.append(fresh);
+    for(const entry of result.decoders){
+      const option=document.createElement('option');option.value=entry.id;option.textContent=entry.name+(entry.enabled?' (enabled)':' (draft)');select.append(option);
+    }
+    select.value=result.decoders.some(x=>x.id===payload.id)?payload.id:(d&&result.decoders.some(x=>x.id===d.id)?d.id:'');
+    select.dispatchEvent(new Event('change'));
+    $('decoder-edit-panel').hidden=false;
+    feedback.textContent=(result.saved?'Saved and verified. ':'Loaded. ')+(result.restart_required?'Restart RFLink to apply changes. ':'Running and saved generations match. ')+(result.writable?'':'Recovered storage is read-only.');
+  }catch(error){
+    savedDecoderLibrary=null;$('decoder-edit-panel').hidden=true;
+    feedback.textContent='Operation not confirmed: '+error.message+'. Load saved decoders before retrying.';
+  }finally{decoderEditBusy=false;$('decoder-load').disabled=false;updateDecoderEditor();}
+}
+$('decoder-load').addEventListener('click',()=>decoderManage('list'));
+$('decoder-create').addEventListener('click',()=>decoderManage('create'));
+$('decoder-replace').addEventListener('click',()=>decoderManage('replace'));
+$('decoder-rename').addEventListener('click',()=>decoderManage('rename'));
+$('decoder-toggle').addEventListener('click',()=>decoderManage(selectedDecoder()?.enabled?'disable':'enable'));
+$('decoder-remove').addEventListener('click',()=>decoderManage('remove'));
+
 function renderRecent(events){
   const target=$('recent-events');target.replaceChildren();
   const rows=events.slice(-6).reverse();

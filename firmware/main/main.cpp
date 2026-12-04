@@ -1135,7 +1135,7 @@ extern "C" void app_main(void) {
     (lib_state.code==rflink::UserLibraryReadCode::empty ||
      lib_state.code==rflink::UserLibraryReadCode::ready ||
      lib_state.code==rflink::UserLibraryReadCode::recovered)?&boot_user_library:nullptr,
-    user_rx_installed);
+    user_rx_installed,lib_state.generation);
   rflink_set_rx_worker_cycles_provider(&rx_worker_cycles);
   rflink_set_universal_migration_provider(&universal_telemetry);
   rflink_set_ook_stats_providers(&ook_a,&ook_b);

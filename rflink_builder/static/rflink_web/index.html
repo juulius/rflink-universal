@@ -59,7 +59,31 @@
         <div class="page-intro"><div><p class="eyebrow">RF PROTOCOLS</p><h1 id="decoders-title">Decoders</h1><p class="subtle">Built-in and custom decoders in one library, across all radios.</p></div><button id="decoder-refresh" class="secondary">Refresh</button></div>
         <p id="decoder-summary" class="subtle" role="status">Loading decoder library…</p>
         <div id="decoder-list" class="radio-grid"></div>
-        <p class="subtle small">Ready means a compatible receiver is listening, not that a device has been verified. This is a read-only overview. Custom names and RF codes are private; editing and device enrollment are not yet available.</p>
+        <p class="subtle small">Ready means a compatible receiver is listening, not that a device has been verified. Cards show the running configuration.</p>
+        <article class="card">
+          <div class="card-title"><h2>Manage custom decoders</h2></div>
+          <p class="subtle small">Use the existing RFLink OTA password on your trusted local network. Changes are saved for the next restart; reception continues with the running configuration. Built-in decoders are fixed for now.</p>
+          <div class="field-grid"><label>Management key<input id="decoder-key" type="password" autocomplete="off" minlength="12" maxlength="64"></label></div>
+          <button id="decoder-load" class="secondary">Load saved decoders</button>
+          <p id="decoder-edit-feedback" class="subtle small" role="status" aria-live="polite"></p>
+          <div id="decoder-edit-panel" hidden>
+            <div class="field-grid">
+              <label>Saved decoder<select id="decoder-select"><option value="">New decoder</option></select></label>
+              <label>Decoder ID<input id="decoder-id" maxlength="32" placeholder="user_doorbell"></label>
+              <label>Name<input id="decoder-name" maxlength="64" placeholder="Doorbell"></label>
+              <label>Radio<select id="decoder-radio"><option value="0">433.42 MHz</option><option value="1">433.92 MHz</option><option value="2">868.30 MHz</option></select></label>
+              <label>Input<select id="decoder-kind"><option value="raw">Pulse durations (µs)</option><option value="packet">Fixed packet bytes</option></select></label>
+            </div>
+            <details><summary>Recorded examples (create or replace rules)</summary><p class="subtle small">One line per labelled capture: action: comma-separated signed pulse durations or decimal packet bytes. At least three separate examples per action; at most 12 examples, 8192 characters. Use filtered decoder input, not unprocessed RAW or FIFO stream windows.</p><textarea id="decoder-samples" rows="5" maxlength="8192" placeholder="pressed: 500,-450,500,-450,500,-450,500,-450"></textarea></details>
+            <div class="field-grid">
+              <button id="decoder-create" class="secondary">Create draft</button>
+              <button id="decoder-replace" class="secondary">Replace rules</button>
+              <button id="decoder-rename" class="secondary">Save name</button>
+              <button id="decoder-toggle" class="secondary">Enable / disable</button>
+              <button id="decoder-remove" class="secondary">Delete draft</button>
+            </div>
+          </div>
+        </article>
       </section>
       <section class="page" data-view="logs" aria-labelledby="logs-title">
         <div class="page-intro logs-page-intro"><div><p class="eyebrow">EVENTS</p><h1 id="logs-title">Logs</h1><p class="subtle">Radio, System and Web events. Include noise when needed.</p></div><a id="log-export" class="button secondary" href="api/logs.csv" download="RFLink_Diagnostics_Full.csv" title="All retained Radio/Noise/System/Web logs, raw RF samples and live diagnostic snapshot; no viewing filters">Export full CSV</a></div>

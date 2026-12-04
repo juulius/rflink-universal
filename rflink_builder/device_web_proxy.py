@@ -25,7 +25,7 @@ _GET = frozenset((
 ))
 _POST = frozenset((
     'api/logs/ui', 'api/logs/config', 'api/led', 'api/mqtt/config',
-    'api/ota',
+    'api/ota', 'api/decoders/manage',
 ))
 _STATIC = {'': 'index.html', 'index.html': 'index.html',
            'app.js': 'app.js', 'app.css': 'app.css'}
@@ -129,12 +129,19 @@ def handle_request(book, raw_path, method, csrf, *, body=b'', headers=None,
             upstream_headers['X-RFLink-Update-Key'] = key
         elif content_type != 'application/json':
             raise ProxyRequestError(415, 'RFLink action requires JSON')
+        elif resource == 'api/decoders/manage':
+            if not 0 < len(body) <= 9216:
+                raise ProxyRequestError(413, 'Invalid decoder request size')
+            key = headers.get('X-RFLink-Update-Key', '') if headers else ''
+            if not 12 <= len(key) <= 64:
+                raise ProxyRequestError(400, 'Enter the RFLink management key')
+            upstream_headers['X-RFLink-Update-Key'] = key
         upstream_headers['Content-Type'] = content_type
     target = 'http://' + ip + '/' + resource + ('?' + query if query else '')
     req = Request(target, data=body if method == 'POST' else None,
                   headers=upstream_headers, method=method)
     try:
-        with _probe_opener().open(req, timeout=90 if resource == 'api/ota' else 4) as response:
+        with _probe_opener().open(req, timeout=90 if resource == 'api/ota' else 15 if resource == 'api/decoders/manage' else 4) as response:
             status, content = response.status, response.read(_MAX_REPLY + 1)
     except HTTPError as exc:
         status, content = exc.code, exc.read(_MAX_REPLY + 1)

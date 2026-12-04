@@ -79,6 +79,21 @@ class IngressDeviceWebTests(unittest.TestCase):
         self.assertEqual(opened.requests[0].full_url,
                          'http://' + IP + '/api/status?unused=1')
 
+    def test_decoder_management_forwards_only_explicit_key(self):
+        opened = FakeOpener()
+        with patch('device_web_proxy.probe', return_value=self.expected), \
+             patch('device_web_proxy._probe_opener', return_value=opened):
+            with self.assertRaises(ProxyRequestError):
+                self.call('api/decoders/manage', 'POST', b'{"op":"list"}',
+                          {'Content-Type': 'application/json'})
+            status, _, _ = self.call('api/decoders/manage', 'POST', b'{"op":"list"}',
+                {'Content-Type': 'application/json', 'X-RFLink-Update-Key': 'fixture-key-1234',
+                 'Authorization': 'not-forwarded'})
+        self.assertEqual(status, 200)
+        self.assertEqual(len(opened.requests), 1)
+        self.assertEqual(opened.requests[0].get_header('X-rflink-update-key'), 'fixture-key-1234')
+        self.assertIsNone(opened.requests[0].get_header('Authorization'))
+
     def test_write_requires_exact_physical_device_even_on_saved_ip(self):
         with patch('device_web_proxy.probe', return_value={
             **self.expected, 'id': 'rf-123456abcdef'
