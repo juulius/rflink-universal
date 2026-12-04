@@ -124,7 +124,7 @@ jobs:
     if: needs.validate.outputs.idf_build_required == 'true'
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.6
-    # Build the exact next Experimental identity in CI. This is not a
+    # Build a fixed test-only Experimental identity in CI. This is not a
     # published GitHub Release or a hardware-verified flash-ready binary.
     env:
       RFLINK_RELEASE_TAG: firmware/v0.7.0-exp.1
@@ -151,6 +151,11 @@ jobs:
           python3 tools/preflight.py
           python3 tools/source_manifest.py --verify
           idf.py build
+          # Consolidated gate: retain the old secondary workflow's real
+          # build artifact and actual Experimental transport cache assertions.
+          test -f build/project_description.json
+          test -f build/rflink_universal.bin
+          grep -Fxq 'RFLINK_ENABLE_STREAM_868:BOOL=ON' build/CMakeCache.txt
           python3 tools/package_release.py
           python3 - <<'PY'
           import json

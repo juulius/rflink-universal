@@ -32,3 +32,7 @@ The tracker uses GitHub Actions and `actions/github-script`, not a paid Copilot 
 Check **Repository Settings → Actions → General → Workflow permissions**. The tracker explicitly requests `issues: write` for its GitHub token, and any additional organization-level restrictions may need review.
 
 The actual GitHub Actions executions are the integration test of this automation. The current firmware's successful ESP-IDF compilation is separate from hardware validation.
+
+## Build scope and duplicate checks
+
+Documentation and agent-instruction-only changes do not require a native firmware build. Firmware, build-scope or main CI logic changes remain fail-closed and require the real build. The normal source check continues to run host regressions and manifest verification. The secondary legacy 868 workflow retains its name but no longer performs a duplicate full compile; actual FIFO build validation is consolidated in `native-idf-build`. The failure tracker logic and required check names are unchanged.

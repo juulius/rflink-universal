@@ -33,7 +33,7 @@ GitHub Rulesets are available for **public GitHub Free** repositories. This file
 
 1. Make changes in a feature or fix branch, not directly in `main`.
 2. Open a pull request and keep it in **Draft** until ready for review.
-3. Require both tests and the official ESP-IDF build to pass before merging. Resolve open review conversations.
+3. Require tests and release-plan checks to pass; require the official ESP-IDF build whenever the source scope requires it. A documented skip for documentation-only changes is not a compile result. Resolve open review conversations.
 4. Check source attribution, security and documentation for any significant code import.
 5. Merge after review (prefer **Squash and merge** for small change sets).
 6. Keep firmware publication and physical device updates **separate** from merging code.
@@ -52,3 +52,7 @@ If GitHub shows **Waiting for required status checks**, verify that the check na
 If GitHub requires an approval from you on your own pull request, set required approvals to **0** until a second maintainer can review changes.
 
 If the base branch changed, update the PR branch and rerun checks; this is normal with strict branch protection.
+
+## Consolidated CI checks
+
+The real Experimental ESP-IDF build, firmware artifacts, FIFO CMake cache assertion and USB packaging gate are in `native-idf-build`. The old `compile-sync-bench` job name is retained for compatibility while it runs only the host CMake release-channel contract. Do not select it as a substitute for the real build. The current documented required check names are unchanged; actual repository rulesets must be checked by an administrator before removing or renaming any check. RC/Stable selection remains host-tested and its real pinned-source compile remains mandatory during release publication.

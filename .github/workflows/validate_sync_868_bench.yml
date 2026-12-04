@@ -1,5 +1,9 @@
 name: RFLink 868 sync bench compile
 
+# Compatibility name/job retained until repository rulesets are verified.
+# Real Experimental compilation and FIFO cache checks now run once in
+# RFLink source checks / native-idf-build. This check exercises release
+# channel selection (including refusal of the retired live sync mode).
 on:
   pull_request:
     paths:
@@ -12,6 +16,7 @@ on:
       - "firmware/tests/test_sync_bit_evidence.cpp"
       - "firmware/tools/inspect_sync_bits.py"
       - "tests_repo/test_sync_bits_bench_export.py"
+      - "tests_repo/test_sync_868_channel_selection.py"
   workflow_dispatch:
 
 permissions:
@@ -20,26 +25,15 @@ permissions:
 jobs:
   compile-sync-bench:
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.5.6
-    env:
-      RFLINK_RELEASE_TAG: firmware/v0.7.0-exp.1
     steps:
       - uses: actions/checkout@v4
-      - name: Compile current Experimental streaming FIFO (never publish or flash)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify actual CMake RX channel selection (host only)
         shell: bash
         run: |
           set -euo pipefail
-          : "${IDF_PATH:?Espressif official Docker image required}"
-          . "${IDF_PATH}/export.sh"
-          idf.py --version
-          cd firmware
-          python3 tools/generate_board_header.py --check
-          python3 tools/preflight.py
-          python3 tools/source_manifest.py --verify
-          # Explicitly verify the current Experimental selection.
-          # Do not create an OTA/factory release or flash real radio hardware.
-          idf.py -B build-sync-868 -DRFLINK_ENABLE_STREAM_868=ON build
-          test -f build-sync-868/project_description.json
-          test -f build-sync-868/rflink_universal.bin
-          grep -q RFLINK_ENABLE_STREAM_868:BOOL=ON build-sync-868/CMakeCache.txt
-          echo "PASS: official ESP-IDF streaming FIFO option compiled (NOT hardware tested)"
+          command -v cmake
+          python -m unittest discover -s tests_repo -p test_sync_868_channel_selection.py -v
+          echo "PASS: host CMake channel contract; real ESP-IDF build is in native-idf-build"

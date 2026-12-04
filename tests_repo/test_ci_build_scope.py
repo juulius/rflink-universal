@@ -38,6 +38,15 @@ class NativeBuildScopeTests(unittest.TestCase):
             "docs/GETTING_STARTED.md", "README.md",
         ]))
 
+    def test_project_cleanup_docs_and_agent_instructions_skip_build(self):
+        paths = ["AGENTS.md", "README.md", "docs/RX_LOGGING_ROADMAP.md",
+                 "docs/V0_7_STATUS.md", "docs/UNIVERSAL_RX_CONTRACT.md",
+                 "docs/README.md", ".github/copilot-instructions.md", "docs/AI_WORKFLOW.md"]
+        self.assertFalse(needs_native_build(paths))
+        self.assertTrue(needs_native_build(paths + ["firmware/main/CMakeLists.txt"]))
+        self.assertTrue(needs_native_build(paths + ["tools/ci_build_scope.py"]))
+        self.assertTrue(needs_native_build(paths + [".github/workflows/validate_sync_868_bench.yml"]))
+
     def test_existing_promotion_only_skips_pr_build(self):
         self.assertFalse(needs_native_build([
             "releases/promotions/to-rc.json", "docs/RELEASE.md"
