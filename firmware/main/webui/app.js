@@ -123,6 +123,8 @@ function offline(error){
   if(!nextErrorShown){console.warn('Native RFLink status unavailable:',error.message);nextErrorShown=true;}
 }
 function renderStatus(s){
+  if(learningExamples.length&&s.boot_id&&learningExamples[0].boot_id!==s.boot_id)
+    clearLearningExamples('RFLink restarted; select new examples.');
   lastStatus=s;
   if(currentPage==='decoders')renderDecoderCatalog(s);
   $('log-universal-option').hidden=s.rx_capture_export_v2!==true;
@@ -312,7 +314,9 @@ async function decoderManage(op){
     select.value=result.decoders.some(x=>x.id===payload.id)?payload.id:(d&&result.decoders.some(x=>x.id===d.id)?d.id:'');
     select.dispatchEvent(new Event('change'));
     $('decoder-edit-panel').hidden=false;
+    if(result.saved&&(op==='create'||op==='replace')&&payload.samples===learningText())clearLearningExamples('Saved in decoder library.');
     feedback.textContent=(result.saved?'Saved and verified. ':'Loaded. ')+(result.restart_required?'Restart RFLink to apply changes. ':'Saved generation matches the boot snapshot; see running cards. ')+(result.writable?'':'Recovered storage is read-only.');
+    if(op==='list'&&result.writable&&!selectedDecoder()&&learningExamples.length&&!$('learning-use').disabled)applyLearningExamples();
   }catch(error){
     savedDecoderLibrary=null;$('decoder-edit-panel').hidden=true;
     feedback.textContent='Operation not confirmed: '+error.message+'. Load saved decoders before retrying.';
@@ -943,6 +947,96 @@ async function populateDiagnosticDetail(node){
   const text=await diagnosticDetailRequests.get(key);
   if(node.isConnected)node.textContent=text;
 }
+// Browser-only selection; never localStorage, a second device store or
+// automatic save. Explicit known-action labels are required.
+let learningExamples=[],learningBusy=false,learningRevision=0;
+function learningEventEligible(e){
+  if(e.radio<2)return e.stream==='signal' && (Number(e.flags)&128)!==0 &&
+    e.correlation_id>0 && e.count>=2 && e.count<=1022 && e.profile<512 &&
+    e.rx_decoder_count>=3 && e.rx_decoder_count<=512 &&
+    ((e.code===46&&e.value===0)||[5,7,8,60,61].includes(e.code));
+  return e.radio===2 && ['signal','noise'].includes(e.stream) &&
+    e.correlation_id>0 && e.count===63 && [2,3,4,5].includes(e.code);
+}
+function learningText(examples=learningExamples){
+  return examples.map(e=>e.action+': '+e.values).join('\n');
+}
+function validateLearningExample(examples,sample,action){
+  if(!/^[a-z][a-z0-9_]{0,31}$/.test(action))return 'Use a lowercase action label, such as pressed.';
+  if(examples.length>=12)return 'At most 12 examples.';
+  if(examples.some(e=>e.boot_id!==sample.boot_id||e.radio!==sample.radio||e.kind!==sample.kind))
+    return 'Use one radio, input format and boot for each set.';
+  if(examples.some(e=>e.sequence===sample.sequence))return 'This capture is already selected.';
+  if(examples.some(e=>Math.abs(e.uptime_ms-sample.uptime_ms)<1000))
+    return 'Choose a different physical press, not another frame from the same burst.';
+  if(learningText([...examples,{...sample,action}]).length>8192)return 'Example set exceeds the editor size limit.';
+  return '';
+}
+function refreshLearningTray(){
+  $('learning-count').textContent=learningExamples.length+' selected';
+  const list=$('learning-list');list.replaceChildren();
+  const counts=new Map();
+  for(const sample of learningExamples){
+    counts.set(sample.action,(counts.get(sample.action)||0)+1);
+    const row=document.createElement('div');row.className='info-row';
+    const name=document.createElement('span');
+    name.textContent=sample.action+' · '+radioNames[sample.radio]+' · #'+sample.sequence+' · '+uptimeMs(sample.uptime_ms);
+    const remove=document.createElement('button');remove.className='secondary';remove.textContent='Remove';
+    remove.addEventListener('click',()=>{learningExamples=learningExamples.filter(e=>e!==sample);++learningRevision;refreshLearningTray();});
+    row.append(name,remove);list.append(row);
+  }
+  const ready=learningExamples.length>=3&&[...counts.values()].every(n=>n>=3);
+  $('learning-open').disabled=!learningExamples.length;
+  $('learning-clear').disabled=!learningExamples.length;
+  $('learning-use').disabled=!ready;
+  $('learning-editor-summary').textContent=learningExamples.length?
+    [...counts].map(([label,n])=>label+': '+n+'/3').join(' · ')+(ready?' · Ready to validate':' · More independent captures needed'):
+    'No Logviewer examples selected';
+}
+function clearLearningExamples(message=''){
+  ++learningRevision;learningExamples=[];refreshLearningTray();
+  $('learning-feedback').textContent=message;
+}
+function applyLearningExamples(){
+  if(!learningExamples.length||$('learning-use').disabled)return;
+  const selected=selectedDecoder(),first=learningExamples[0];
+  if(selected&&(selected.radio!==first.radio||selected.kind!==first.kind)){
+    $('decoder-edit-feedback').textContent='Selected examples do not match this saved decoder input. Select a new decoder.';return;
+  }
+  const text=learningText(),field=$('decoder-samples');
+  if(field.value.trim()&&field.value!==text&&!window.confirm('Replace the editor examples with the Logviewer selection?'))return;
+  $('decoder-radio').value=String(first.radio);$('decoder-kind').value=first.kind;
+  field.value=text;$('decoder-example-details').open=true;
+  $('decoder-edit-feedback').textContent='Examples copied. Enter an ID and name or replace disabled rules, then explicitly save.';
+}
+$('learning-open').addEventListener('click',()=>showPage('decoders'));
+$('learning-clear').addEventListener('click',()=>clearLearningExamples('Selection cleared.'));
+$('learning-use').addEventListener('click',applyLearningExamples);
+async function addLearningEvent(button,e){
+  if(learningBusy)return;
+  const action=$('learning-action').value.trim(),feedback=$('learning-feedback');
+  $('learning-tray').open=true;
+  if(!/^[a-z][a-z0-9_]{0,31}$/.test(action)){feedback.textContent='Use a lowercase action label, such as pressed.';return;}
+  if(!Number.isSafeInteger(e.boot_id)||e.boot_id<=0||!Number.isSafeInteger(e.sequence)||e.sequence<1)return;
+  if(lastStatus?.boot_id&&lastStatus.boot_id!==e.boot_id){feedback.textContent='RFLink restarted; refresh Logs.';return;}
+  const revision=learningRevision;
+  learningBusy=true;button.disabled=true;feedback.textContent='Reconstructing decoder input…';
+  try{
+    const sample=await api('/api/radio/capture'+'?radio='+e.radio+'&seq='+e.sequence+'&boot='+e.boot_id+'&learn=1');
+    if(revision!==learningRevision)return;
+    if(!sample.available)throw new Error(sample.reason||'Capture unavailable');
+    if(sample.boot_id!==e.boot_id||sample.sequence!==e.sequence||sample.radio!==e.radio||
+       sample.uptime_ms!==e.uptime_ms||sample.kind!==(e.radio<2?'raw':'packet')||
+       typeof sample.values!=='string'||!/^-?\d+(,-?\d+)*$/.test(sample.values))
+      throw new Error('Unexpected capture identity or input format');
+    const invalid=validateLearningExample(learningExamples,sample,action);
+    if(invalid)throw new Error(invalid);
+    learningExamples.push({...sample,action});refreshLearningTray();
+    feedback.textContent='Example added. Resume live and press the remote again.';
+  }catch(error){if(revision===learningRevision)feedback.textContent=error.message;}
+  finally{learningBusy=false;button.disabled=false;}
+}
+
 function renderLogs(events){
   const tbody=$('log-rows');
   const scroller=tbody.closest('.table-wrap');
@@ -1033,6 +1127,11 @@ function renderLogs(events){
       exportButton.textContent='Export RF capture JSON';
       exportButton.title='Download exact pulses, FIFO bytes or clocked bits for offline protocol analysis';
       panel.append(exportButton);
+      if(learningEventEligible(e)){
+        const learn=document.createElement('button');learn.type='button';learn.className='secondary';
+        learn.textContent='Add as decoder example';learn.addEventListener('click',()=>addLearningEvent(learn,e));
+        panel.append(learn);
+      }
     }else{
       const bucket=e.stream==='system'?4:e.stream==='web'?5:
         (Number.isInteger(e.radio)&&e.radio>=0&&e.radio<3?e.radio:-1);

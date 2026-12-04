@@ -10,6 +10,7 @@
 #include "rflink_native_decoder.hpp"
 #include "rflink_decoder_catalog.hpp"
 #include "rflink_decoder_edit.hpp"
+#include "rflink_learning_sample.hpp"
 #include "rflink_user_library_nvs.hpp"
 #include "rflink_radio_manager.hpp"
 #include "rflink_web_ota.hpp"
@@ -998,12 +999,46 @@ static esp_err_t universal_raw_capture_get(httpd_req_t* req,uint8_t radio,uint64
   if(!workspace->write(&CaptureChunkWriter::callback,&writer) || !writer.flush())return ESP_FAIL;
   return httpd_resp_send_chunk(req,nullptr,0);
 }
+// Read one eligible event through the existing capture API. The global
+// log sequence and boot guard prevent stale selections from resolving to
+// unrelated captures after a reboot. Only copied retained evidence is read.
+static esp_err_t learning_sample_get(httpd_req_t* req,uint8_t radio,uint64_t sequence){
+  uint64_t boot=0;
+  if(!log_u64_param(req,"boot",&boot) || !boot || boot!=rflink::time_boot_id())
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Capture boot changed; refresh Logs");
+  rflink::LogQuery q{};q.radio=radio;q.include_noise=true;
+  rflink::LogRecord e{};
+  if(!log_provider || log_provider->page_after(&e,1,sequence-1,sequence,q)!=1 ||
+     e.sequence!=sequence || !rflink::learning_event_eligible(e))
+    return reply(req,"application/json","{\"available\":false,\"reason\":\"No eligible complete decoder input for this event\"}");
+  if(!detail_provider || !detail_provider->ready())
+    return reply(req,"application/json","{\"available\":false,\"reason\":\"RF details unavailable\"}");
+  auto workspace=make_capture_workspace();
+  if(!workspace)return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"No PSRAM for learning sample");
+  const auto key=radio<2?((uint64_t(3)<<62)|sequence):((uint64_t(1)<<63)|e.correlation_id);
+  auto& d=workspace->snapshot;
+  const bool found=radio<2?detail_provider->copy(radio,radio,key,&d):
+    (detail_provider->copy(radio,radio,key,&d) ||
+     detail_provider->copy(static_cast<uint8_t>(rflink::DetailStore::kUnknown868DetailBucket),radio,key,&d) ||
+     detail_provider->copy(3,radio,key,&d));
+  std::string values;
+  if(!found || !rflink::learning_values(e,d,workspace->pulses,1024,values))
+    return reply(req,"application/json","{\"available\":false,\"reason\":\"Capture expired or decoder input could not be reconstructed\"}");
+  const std::string body="{\"available\":true,\"boot_id\":"+std::to_string(boot)+
+    ",\"sequence\":"+std::to_string(sequence)+",\"radio\":"+std::to_string(radio)+
+    ",\"uptime_ms\":"+std::to_string(e.uptime_ms)+",\"kind\":\""+(radio<2?"raw":"packet")+
+    "\",\"values\":\""+values+"\"}";
+  return reply(req,"application/json",body.c_str());
+}
 static esp_err_t raw_capture_get(httpd_req_t* req) {
   uint64_t radio=UINT64_MAX,sequence=0;
   if(!log_u64_param(req,"radio",&radio) ||
      !log_u64_param(req,"seq",&sequence) ||
      radio>=3 || sequence==0 || sequence>UINT32_MAX)
     return send_api_error(req,HTTPD_400_BAD_REQUEST,"Expected radio 0..2 and valid RX event seq");
+  uint64_t learn=0;
+  if(log_u64_param(req,"learn",&learn) && learn==1)
+    return learning_sample_get(req,static_cast<uint8_t>(radio),sequence);
   uint64_t schema=0;
   if(log_u64_param(req,"rx_schema",&schema) && schema==2)
     return universal_raw_capture_get(req,static_cast<uint8_t>(radio),sequence);
