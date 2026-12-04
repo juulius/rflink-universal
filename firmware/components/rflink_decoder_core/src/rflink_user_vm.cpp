@@ -164,6 +164,8 @@ bool execute(const Program &program, Mode mode, const RFFrame *rx, const std::st
     } else if (op == "ACCEPT") {
       if (!decoded || decoded->identity_key.empty() || (decoded->action.empty() && decoded->fields.empty())) break;
       decoded->valid = true;
+      decoded->verdict = DecodeVerdict::matched;
+      decoded->integrity = DecodeIntegrity::recipe;
       decoded->identity_confidence = IdentityConfidence::MEDIUM;
       return true;
     } else if (op == "SEND") {

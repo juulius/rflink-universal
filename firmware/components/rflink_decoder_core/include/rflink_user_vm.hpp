@@ -23,6 +23,10 @@ struct RFFrame {
   const std::vector<int32_t> *raw{nullptr};
   const std::vector<uint8_t> *packet{nullptr};
 };
+// Common transient verdict for native codecs and user recipes. A match is
+// protocol acceptance, never authentication, enrollment or TX authorization.
+enum class DecodeVerdict : uint8_t { none, candidate, matched, ambiguous, unsupported, rejected };
+enum class DecodeIntegrity : uint8_t { unknown, timing, structural, checksum, recipe };
 struct DecodeResult {
   bool valid{false};
   std::string protocol;
@@ -33,6 +37,11 @@ struct DecodeResult {
   std::string action;
   std::vector<FieldValue> fields;
   bool transmit_supported{false};
+  DecodeVerdict verdict{DecodeVerdict::none};
+  DecodeIntegrity integrity{DecodeIntegrity::unknown};
+  bool repeated{false};
+  bool overlapping{false};
+  uint16_t diagnostic_code{0}; // legacy command/rejection metadata, never RF identity
 };
 
 namespace user_vm {

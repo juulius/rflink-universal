@@ -23,11 +23,20 @@ static std::vector<int32_t> synthetic_pwm(const std::vector<uint8_t>& bytes,
 int main(){
   using namespace rflink;
   NativeDecoder d;
+  DecodeResult observed{};
+  unsigned result_calls=0;
+  struct Seen { DecodeResult* result;unsigned* calls; } seen{&observed,&result_calls};
+  d.set_result_observer([](void* ctx,const universal::RxCapture&,const DecodeResult& r){
+    auto& out=*static_cast<Seen*>(ctx);*out.result=r;++*out.calls;
+  },&seen);
   const auto packet_a=synthetic_ramses::frame(0x31d9);
   d.on_packet(RadioId::rf86830,868299900,packet_a.data(),packet_a.size());
   auto a=d.snapshot();
   assert(a.ramses_messages==1 && a.last_protocol==RecognizedProtocol::ramses_ii);
   assert(a.last_ramses_command==0x31d9);
+  assert(result_calls==1 && observed.valid && observed.protocol=="ramses_ii" &&
+         observed.verdict==DecodeVerdict::matched && observed.integrity==DecodeIntegrity::checksum &&
+         observed.identity_key.empty() && !observed.transmit_supported);
   const auto packet_b=synthetic_ramses::frame(0x22f1);
   d.on_packet(RadioId::rf86830,868299900,packet_b.data(),packet_b.size());
   a=d.snapshot();assert(a.ramses_messages==2 && a.itho_messages==0);
@@ -43,6 +52,7 @@ int main(){
   a=d.snapshot();
   // Valid Itho commands can ALSO parse as RAMSES-II; legacy score gives RAMSES precedence.
   assert(a.overlapping_decodes>=1 && a.ramses_messages==3 && a.last_protocol==RecognizedProtocol::ramses_ii);
+  assert(observed.overlapping && observed.protocol=="ramses_ii");
   int32_t pulses[]={350,-1050,1050,-350};
   d.on_pulses(RadioId::rf43342,433420000,pulses,4);
   d.on_pulses(RadioId::rf43392,433920000,pulses,4);
@@ -84,6 +94,8 @@ int main(){
   a=d.snapshot();
   assert(a.fineoffset_wh2_messages==1 &&
          a.last_protocol==RecognizedProtocol::fineoffset_wh2);
+  assert(observed.valid && observed.protocol=="fineoffset_wh2" && observed.integrity==DecodeIntegrity::checksum);
+  assert(observed.identity_key=="90" && observed.fields.size()==2 && observed.fields[0].value=="300");
   RxRecentEvent events[32]{};
   size_t used=d.recent_events(events,32);
   assert(used>0 && events[used-1].kind==EventKind::fineoffset_wh2);
@@ -163,9 +175,12 @@ int main(){
   d.on_pulses(RadioId::rf43392,433920000,bell.data(),bell.size());
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::doorbell32_candidate && events[used-1].command==0);
+  assert(!observed.valid && observed.verdict==DecodeVerdict::candidate && observed.integrity==DecodeIntegrity::timing &&
+         observed.protocol=="doorbell32" && observed.identity_key.empty() && observed.action.empty());
   d.on_pulses(RadioId::rf43392,433920000,byron.data(),byron.size());
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::byron_sx_candidate);
+  assert(observed.verdict==DecodeVerdict::candidate && observed.protocol=="byron_sx");
   // Actual unified path: bytes with the same contents as a valid legacy
   // packet but a streaming window boundary must not be interpreted as one.
   using namespace rflink::universal;
@@ -175,6 +190,7 @@ int main(){
   const auto before=d.snapshot();
   d.on_capture(window);
   const auto after=d.snapshot();
+  assert(observed.verdict==DecodeVerdict::unsupported && !observed.valid && observed.protocol.empty());
   assert(after.capture_inputs==before.capture_inputs+1);
   assert(after.stream_inputs==before.stream_inputs+1 &&
          after.unsupported_inputs==before.unsupported_inputs+1);
@@ -192,5 +208,6 @@ int main(){
   d.on_capture(other_slot);
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::doorbell32_candidate);
+  assert(result_calls==d.snapshot().capture_inputs); // one result per input, including rejected/unsupported
   puts("PASS native RX decoder: Itho/RAMSES, checksum-protected WH2/Acurite receive-only, rejection paths");
 }
