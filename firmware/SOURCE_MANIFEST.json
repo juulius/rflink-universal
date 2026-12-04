@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "7d6824537cf6",
+  "source_fingerprint": "44eb959ba27e",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -426,8 +426,8 @@
     },
     {
       "path": "main/main.cpp",
-      "bytes": 64628,
-      "sha256": "8846ce666def4213b19ac3e0f09d5821181711614d99629980011c6cdb9b50dc"
+      "bytes": 64898,
+      "sha256": "6978799af58b330315fd6e83869eb34c51c250095c313d8bb07a12bebfed0ee4"
     },
     {
       "path": "main/rflink_boot_history.hpp",
@@ -453,6 +453,11 @@
       "path": "main/rflink_crash_report.hpp",
       "bytes": 934,
       "sha256": "c8ab20e6c6404e3b71173316eccc7faf738a06b129f6795c001020d5f61e59d1"
+    },
+    {
+      "path": "main/rflink_decoder_catalog.hpp",
+      "bytes": 3828,
+      "sha256": "cf2691dd52e795095a1bd3862a06a5d62ace5066d5624b72c241514941fd9a69"
     },
     {
       "path": "main/rflink_fifo_raw_window.hpp",
@@ -596,28 +601,28 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 150881,
-      "sha256": "aac178c147c134dad5b844fe17b2db0201a10b6ecfaed7bf910bd04ba31c7012"
+      "bytes": 152458,
+      "sha256": "091549723e16b3900da26b8ecb04861a713928435f59d527e6b759e5c95c5d7d"
     },
     {
       "path": "main/rflink_web_ota.hpp",
-      "bytes": 2028,
-      "sha256": "ed6e1e0507c478a61946edef0d4ede4003e9d5cfc03394cb4a0eeae41313d2e9"
+      "bytes": 2233,
+      "sha256": "d0d3ba9d03dd2cc3228d08ad141992fbedb1a5e0fb67a4b577ace2ef458abaec"
     },
     {
       "path": "main/webui/app.css",
-      "bytes": 23881,
-      "sha256": "a04445280fcbbdf67c69a10833bdeab5e3e5cc3308d60a6dad5261fa50a2f60f"
+      "bytes": 24169,
+      "sha256": "7401d73e6e883ba214828872e648b25998ebbcdc34cebd3eba9ca358147adaac"
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 100645,
-      "sha256": "a48878c9b7227163053750792fecd86db670a7e5eee9c1c8feb232c8a5363b3a"
+      "bytes": 104084,
+      "sha256": "a3d9e3ee03fc2c60118efc69973b98e6adc381a2c7ce8370461649cba80da6fe"
     },
     {
       "path": "main/webui/index.html",
-      "bytes": 27078,
-      "sha256": "f520054479fc78c517518871d1edb9744e26eb806800bf4a470999863d54e918"
+      "bytes": 27945,
+      "sha256": "f00287d337b98352d23157c81554d8ec7df1b8bdfcad67223efb7c0cc54fa4f5"
     },
     {
       "path": "partitions.csv",
