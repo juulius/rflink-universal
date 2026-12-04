@@ -14,7 +14,7 @@ using namespace rflink;
 int main(){
   LogRecord e{};
   e.radio=1;e.stream=0;e.sequence=8;e.uptime_ms=1000;e.correlation_id=4;
-  e.flags=kUnified433Capture;e.profile=4;e.code=uint16_t(LogCode::doorbell32_candidate);
+  e.flags=kUnified433Capture;e.profile=4;e.code=uint16_t(LogCode::rmt_raw_capture);
   int32_t original[]={400,-20,500,-600,700,-40,800,-600};
   e.count=8;e.rx_decoder_count=7; // 400+20+500, -600,700,-40,800,-600, idle
   DetailSnapshot d{};

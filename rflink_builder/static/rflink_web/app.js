@@ -1032,9 +1032,6 @@ function applyLearningExamples(){
   field.value=text;$('decoder-example-details').open=true;
   $('decoder-edit-feedback').textContent='Examples copied. Enter an ID and name or replace disabled rules, then explicitly save.';
 }
-$('learning-open').addEventListener('click',()=>showPage('decoders'));
-$('learning-clear').addEventListener('click',()=>clearLearningExamples('Selection cleared.'));
-$('learning-use').addEventListener('click',applyLearningExamples);
 async function addLearningEvent(button,e){
   if(learningBusy)return;
   const action=$('learning-action').value.trim(),feedback=$('learning-feedback');
@@ -1047,6 +1044,7 @@ async function addLearningEvent(button,e){
   try{
     const sample=await api('api/radio/capture'+'?radio='+e.radio+'&seq='+e.sequence+'&boot='+e.boot_id+'&learn=1');
     if(revision!==learningRevision)return;
+    if(lastStatus?.boot_id&&lastStatus.boot_id!==e.boot_id)throw new Error('RFLink restarted; refresh Logs.');
     if(!sample.available)throw new Error(sample.reason||'Capture unavailable');
     if(sample.boot_id!==e.boot_id||sample.sequence!==e.sequence||sample.radio!==e.radio||
        sample.uptime_ms!==e.uptime_ms||sample.kind!==(e.radio<2?'raw':'packet')||
@@ -1055,6 +1053,7 @@ async function addLearningEvent(button,e){
     const invalid=validateLearningExample(learningExamples,sample,action);
     if(invalid)throw new Error(invalid);
     learningExamples.push({...sample,action});refreshLearningTray();
+    button.textContent='Example added';
     feedback.textContent='Example added. Resume live and press the remote again.';
   }catch(error){if(revision===learningRevision)feedback.textContent=error.message;}
   finally{learningBusy=false;button.disabled=false;}
@@ -1182,6 +1181,9 @@ function renderLogs(events){
   }
   if(scroller)scroller.scrollTop=savedScroll;
 }
+$('learning-open').addEventListener('click',()=>showPage('decoders'));
+$('learning-clear').addEventListener('click',()=>clearLearningExamples('Selection cleared.'));
+$('learning-use').addEventListener('click',applyLearningExamples);
 $('log-rows').addEventListener('click',event=>{
   const row=event.target.closest('tr[data-log-key]');
   if(!row)return;
