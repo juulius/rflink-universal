@@ -74,6 +74,7 @@
               <label>Radio<select id="decoder-radio"><option value="0">433.42 MHz</option><option value="1">433.92 MHz</option><option value="2">868.30 MHz</option></select></label>
               <label>Input<select id="decoder-kind"><option value="raw">Pulse durations (µs)</option><option value="packet">Fixed packet bytes</option></select></label>
             </div>
+            <p id="learn-editor-count" class="subtle small"></p><button id="learn-use-examples" class="secondary">Use selected log examples</button>
             <details><summary>Recorded examples (create or replace rules)</summary><p class="subtle small">One line per labelled capture: action: comma-separated signed pulse durations or decimal packet bytes. At least three separate examples per action; at most 12 examples, 8192 characters. Use filtered decoder input, not unprocessed RAW or FIFO stream windows.</p><textarea id="decoder-samples" rows="5" maxlength="8192" placeholder="pressed: 500,-450,500,-450,500,-450,500,-450"></textarea></details>
             <div class="field-grid">
               <button id="decoder-create" class="secondary">Create draft</button>
@@ -87,6 +88,11 @@
       </section>
       <section class="page" data-view="logs" aria-labelledby="logs-title">
         <div class="page-intro logs-page-intro"><div><p class="eyebrow">EVENTS</p><h1 id="logs-title">Logs</h1><p class="subtle">Radio, System and Web events. Include noise when needed.</p></div><a id="log-export" class="button secondary" href="api/logs.csv" download="RFLink_Diagnostics_Full.csv" title="All retained Radio/Noise/System/Web logs, raw RF samples and live diagnostic snapshot; no viewing filters">Export full CSV</a></div>
+        <article class="card" style="margin-bottom:14px">
+          <div class="card-title"><h2>Learn from received signals</h2><button id="learn-open-editor" class="secondary">Open decoder editor</button></div>
+          <div class="field-grid"><label>Action label<input id="learn-action" maxlength="24" value="pressed" placeholder="pressed"></label><button id="learn-clear" class="secondary">Clear selected examples</button></div>
+          <p class="subtle small" id="learn-count" role="status">No examples selected. Press the remote separately, about 10 seconds apart, and expand a signal to add it. At least three examples per action.</p>
+        </article>
         <label id="log-universal-option" hidden><input type="checkbox" id="log-universal-format"> Universal capture format (preview)</label>
         <div class="log-export-progress" id="log-export-progress" role="status" aria-live="polite" hidden>
           <div class="log-export-progress-head"><strong id="log-export-state">CSV export voorbereiden…</strong><span id="log-export-percent">—</span></div>

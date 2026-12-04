@@ -7,6 +7,9 @@
 #include <cstdint>
 
 namespace rflink {
+// Shared live/reconstruction parameters; never invent a different learning filter.
+inline constexpr uint32_t kDecoderMinPulseUs=30;
+inline constexpr uint32_t kDecoderIdleUs=5000;
 // In-place: output length is never greater than input length.
 // Pulses are signed duration in microseconds, positive = high, negative = low.
 // Caller owns the buffer; never invoked from an ISR.

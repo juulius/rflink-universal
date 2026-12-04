@@ -10,6 +10,7 @@
 #include "rflink_native_decoder.hpp"
 #include "rflink_decoder_catalog.hpp"
 #include "rflink_decoder_edit.hpp"
+#include "rflink_learning_sample.hpp"
 #include "rflink_user_library_nvs.hpp"
 #include "rflink_radio_manager.hpp"
 #include "rflink_web_ota.hpp"
@@ -998,12 +999,50 @@ static esp_err_t universal_raw_capture_get(httpd_req_t* req,uint8_t radio,uint64
   if(!workspace->write(&CaptureChunkWriter::callback,&writer) || !writer.flush())return ESP_FAIL;
   return httpd_resp_send_chunk(req,nullptr,0);
 }
+// Explicit, read-only derivation from the existing retained evidence.
+// Same privacy boundary as the existing per-event RAW export.
+static esp_err_t learning_sample_get(httpd_req_t* req,uint8_t radio,uint64_t sequence){
+  uint64_t boot=0;
+  if(!log_u64_param(req,"boot",&boot) || boot!=rflink::time_boot_id())
+    return send_api_error(req,HTTPD_400_BAD_REQUEST,"Capture belongs to another boot; refresh Logs");
+  rflink::LogQuery q{};q.radio=radio;q.stream=0;
+  rflink::LogRecord event{};
+  if(!log_provider || log_provider->page_after(&event,1,sequence-1,sequence,q)!=1 ||
+     event.sequence!=sequence || !rflink::learning_event_eligible(event))
+    return send_api_error(req,HTTPD_404_NOT_FOUND,"No compatible retained decoder input");
+  if(!detail_provider || !detail_provider->ready())
+    return send_api_error(req,HTTPD_404_NOT_FOUND,"RF detail unavailable");
+  auto* detail=static_cast<rflink::DetailSnapshot*>(heap_caps_calloc(
+    1,sizeof(rflink::DetailSnapshot),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+  if(!detail)return send_api_error(req,HTTPD_500_INTERNAL_SERVER_ERROR,"No PSRAM for sample");
+  const auto key=radio<2?(uint64_t(3)<<62)|sequence:
+                         (uint64_t(1)<<63)|event.correlation_id;
+  const bool found=radio<2?detail_provider->copy(radio,radio,key,detail):
+    (detail_provider->copy(radio,radio,key,detail) ||
+     detail_provider->copy(static_cast<uint8_t>(rflink::DetailStore::kUnknown868DetailBucket),radio,key,detail) ||
+     detail_provider->copy(3,radio,key,detail));
+  std::vector<int32_t> values;
+  const bool valid=found && rflink::learning_sample_values(event,*detail,values);
+  heap_caps_free(detail);
+  if(!valid)return send_api_error(req,HTTPD_404_NOT_FOUND,"Sample overwritten or decoder input cannot be reconstructed");
+  std::string result="{\"available\":true,\"boot_id\":"+std::to_string(boot)+
+    ",\"sequence\":"+std::to_string(sequence)+",\"radio\":"+std::to_string(radio)+
+    ",\"uptime_ms\":"+std::to_string(event.uptime_ms)+
+    ",\"kind\":\""+(radio<2?std::string("raw"):std::string("packet"))+
+    "\",\"values\":[";
+  for(size_t i=0;i<values.size();++i){if(i)result+=',';result+=std::to_string(values[i]);}
+  result+="]}";
+  return reply(req,"application/json",result.c_str());
+}
 static esp_err_t raw_capture_get(httpd_req_t* req) {
   uint64_t radio=UINT64_MAX,sequence=0;
   if(!log_u64_param(req,"radio",&radio) ||
      !log_u64_param(req,"seq",&sequence) ||
      radio>=3 || sequence==0 || sequence>UINT32_MAX)
     return send_api_error(req,HTTPD_400_BAD_REQUEST,"Expected radio 0..2 and valid RX event seq");
+  uint64_t learning=0;
+  if(log_u64_param(req,"learn",&learning) && learning==1)
+    return learning_sample_get(req,static_cast<uint8_t>(radio),sequence);
   uint64_t schema=0;
   if(log_u64_param(req,"rx_schema",&schema) && schema==2)
     return universal_raw_capture_get(req,static_cast<uint8_t>(radio),sequence);

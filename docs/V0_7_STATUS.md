@@ -58,9 +58,13 @@ Native codecs and the user VM now return the existing `DecodeResult` with explic
 
 The new Decoders page reads one on-demand, versioned catalog from the existing status API in local and Ingress views. Native descriptors and the existing immutable boot user library supply the same input fields; custom names/IDs and RF data are not exposed. Configured, installed, compatible and receiver-listening states are separate. Fixed-packet recipes are explicitly not ready on Experimental continuous FIFO. This is a real read-only overview, not a new storage model or working editor. Editing, device enrollment and hardware validation remain open. PR #296 is merged with all final workflows green.
 
-## Custom decoder management — source pending CI
+## Custom decoder management — merged, board validation pending
 
 The existing Decoders page now offers explicit authorized load, create/replace RX-only drafts from labelled example lines, rename, enable/disable and delete of unreferenced disabled recipes. Writes use the existing generation-checked A/B NVS backend and replay validation. The active boot library remains immutable: successful saves apply after a manual restart, not during reception. Fixed-packet recipes cannot be newly enabled on the Experimental streaming profile. Public catalog remains redacted; the explicit management response lists saved names and settings without programs or raw examples. Built-in settings, automatic capture wizard, arbitrary VM editing and live apply are not implemented. #297 is merged with four green workflows. Board validation remains open.
+
+## Learn from Logs — source pending CI
+
+Select retained signal records as labelled examples in the existing Logviewer. A read-only mode of the existing RAW capture API validates boot/event identity, rejects noise, incomplete/unsupported evidence and reconstructs 433 decoder input using the actual live filter and idle-tail functions; the forwarded count must agree. Complete fixed packets use the same flow, never stream windows. The browser holds at most 12 examples / 8192 characters, rejects duplicate IDs and frames less than two seconds apart, and passes selected data to the existing editor on explicit request. This is not proof of independent actions or device identity. No additional device RAW buffer, NVS format, interpreter or TX path. #298 merged with four green workflows. Board validation and the guided device enrollment remain pending.
 
 ## Next gate
 

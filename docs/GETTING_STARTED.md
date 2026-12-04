@@ -317,3 +317,11 @@ Open Logs > Radio > 433.92 MHz after installing a validated build containing the
 ### Inspect the decoder library
 
 Open **Decoders** in the RFLink menu (local or Builder Ingress). The same cards show built-in and custom recipes, RF input requirements and receiver availability. **Ready for RX** does not mean a physical device has been verified. **Needs packet framing** means fixed-packet decoders cannot yet consume Experimental streaming FIFO windows. Custom recipe names and codes are not included in public status. The cards show the running configuration. To edit custom recipes on a trusted LAN, open Manage custom decoders, enter the existing OTA password and load saved decoders. Create a draft from at least three independent labelled examples per action, or select an existing recipe to rename, replace its disabled rules, enable/disable or delete an unreferenced draft. Examples use `pressed: 500,-450,500,-450,...` (signed durations in microseconds, or decimal bytes for a complete fixed packet); the capture wizard is not yet available. Changes are verified in NVS and take effect after a manual restart. Packet recipes cannot be enabled on streaming firmware. Built-in settings and device enrollment remain pending. Do not use the management key over an untrusted connection.
+
+### Learn a decoder from received signals
+
+1. Open Logs > Radio and enter an action label, for example `pressed`.
+2. Press the remote three separate times, about ten seconds apart. Expand a suitable retained signal and select **Add as learning example** for each press. Nearby repeats and duplicate capture IDs are rejected; select the correct device yourself.
+3. Open the decoder editor, load saved decoders using the existing management key, then select **Use selected log examples**. Name the decoder and create a draft, enable it, and restart to apply. Keep the samples from one boot, radio and input format. The original RAW remains unchanged; streaming FIFO windows cannot be used as complete packets.
+
+Selection lives only in the open browser tab and is not an enrolled device or proof of recognition. Export the diagnostics and test new independent presses after restart.

@@ -327,6 +327,9 @@ async function decoderManage(op){
     const result=await api('api/decoders/manage',{method:'POST',headers:{'Content-Type':'application/json','X-RFLink-Update-Key':key},body:JSON.stringify(payload)});
     if(!Array.isArray(result.decoders)||!Number.isInteger(result.generation))throw new Error('Invalid library response');
     if(currentPage!=='decoders')return;
+    if(result.saved&&(op==='create'||op==='replace') && payload.samples===learningSamples.map(learningLine).join('\n')){
+      learningSamples=[];renderLearningSelection();
+    }
     savedDecoderLibrary=result;
     const select=$('decoder-select');select.replaceChildren();
     const fresh=document.createElement('option');fresh.value='';fresh.textContent='New decoder';select.append(fresh);
@@ -349,6 +352,64 @@ $('decoder-rename').addEventListener('click',()=>decoderManage('rename'));
 $('decoder-toggle').addEventListener('click',()=>decoderManage(selectedDecoder()?.enabled?'disable':'enable'));
 $('decoder-remove').addEventListener('click',()=>decoderManage('remove'));
 
+// Volatile, browser-only selection. Never store RF payloads in localStorage.
+// Distinct log IDs alone do not prove separate actions: reject nearby frames
+// in the same boot/radio, and ask the user to space their button presses.
+let learningSamples=[];
+let learningBusy=false;
+function renderLearningSelection(message=''){
+  const count=learningSamples.length;
+  const groups=new Map();
+  for(const s of learningSamples)groups.set(s.action,(groups.get(s.action)||0)+1);
+  const summary=count?count+' / 12 examples · '+[...groups].map(([a,n])=>a+': '+n).join(' · '):
+    'No examples selected. Use separate remote presses, about 10 seconds apart.';
+  $('learn-count').textContent=summary+(message?' — '+message:'');
+  $('learn-editor-count').textContent=summary;
+  $('learn-use-examples').disabled=!count;
+  $('learn-open-editor').disabled=!count;
+}
+function learningLine(s){return s.action+': '+s.values.join(',');}
+function addLearningSample(frame,action){
+  if(!/^[A-Za-z_][A-Za-z0-9_]{0,23}$/.test(action))throw new Error('Use an action label such as pressed');
+  if(!frame.available || !Number.isSafeInteger(frame.boot_id)||frame.boot_id<1 ||
+     !Number.isSafeInteger(frame.sequence)||frame.sequence<1 ||
+     !Number.isSafeInteger(frame.uptime_ms)||frame.uptime_ms<0 ||
+     !Number.isInteger(frame.radio)||frame.radio<0||frame.radio>2 ||
+     !Array.isArray(frame.values) || !frame.values.every(Number.isSafeInteger) ||
+     !((frame.kind==='raw'&&frame.values.length>=6&&frame.values.length<=512&&
+        frame.values.every(x=>x!==0&&Math.abs(x)<=1000000)) ||
+       (frame.kind==='packet'&&frame.values.length===63&&frame.values.every(x=>x>=0&&x<=255))))
+    throw new Error('Incompatible decoder input');
+  if(learningSamples.some(s=>s.boot_id!==frame.boot_id||s.radio!==frame.radio||s.kind!==frame.kind))
+    throw new Error('Clear examples before changing boot, radio or input type');
+  if(learningSamples.some(s=>s.sequence===frame.sequence))throw new Error('This capture is already selected');
+  if(learningSamples.some(s=>Math.abs(s.uptime_ms-frame.uptime_ms)<2000))
+    throw new Error('Too close to another selected frame; use a separate remote press');
+  const sample={...frame,action};
+  if(learningSamples.length>=12||[...learningSamples,sample].map(learningLine).join('\n').length>8192)
+    throw new Error('Example limit reached');
+  learningSamples.push(sample);renderLearningSelection('Example added');
+}
+function useLearningExamples(){
+  if(!learningSamples.length)return;
+  const d=selectedDecoder(),s=learningSamples[0];
+  if(d&&(d.radio!==s.radio||d.kind!==s.kind)){
+    $('decoder-edit-feedback').textContent='Select a new decoder or a compatible saved decoder.';return;
+  }
+  const lines=learningSamples.map(learningLine).join('\n');
+  if($('decoder-samples').value.trim()&&$('decoder-samples').value!==lines &&
+     !window.confirm('Replace the current example text with selected log examples?'))return;
+  $('decoder-radio').value=String(s.radio);$('decoder-kind').value=s.kind;
+  $('decoder-samples').value=lines;
+  $('decoder-samples').closest('details').open=true;
+  $('decoder-edit-feedback').textContent='Examples copied. Enter a name and ID, then create a draft. Use at least three separate actions per label.';
+}
+$('learn-clear').addEventListener('click',()=>{
+  learningSamples=[];renderLearningSelection('Selection cleared');
+});
+$('learn-open-editor').addEventListener('click',()=>showPage('decoders'));
+$('learn-use-examples').addEventListener('click',useLearningExamples);
+renderLearningSelection();
 function renderRecent(events){
   const target=$('recent-events');target.replaceChildren();
   const rows=events.slice(-6).reverse();
@@ -1070,6 +1131,29 @@ function renderLogs(events){
         diagnostic.textContent='Loading additional diagnostic details…';
         panel.append(diagnostic);
       }
+    }
+    const eligible=e.stream==='signal' && Number.isSafeInteger(e.boot_id) && e.boot_id>0 &&
+      Number.isSafeInteger(e.sequence) && e.sequence>0 && Number(e.correlation_id)>0 &&
+      (e.radio<2 && e.radio>=0 && rawPre && e.count>=6 && e.count<=1022 &&
+       e.rx_decoder_count>=6 && e.rx_decoder_count<=512 && [46,5,6,7,8,60,61].includes(e.code) ||
+       e.radio===2 && !rawSync && e.count===63 && [2,3,4,5,6].includes(e.code));
+    if(eligible){
+      const learn=document.createElement('button');learn.type='button';learn.className='secondary';
+      learn.textContent='Add as learning example';
+      learn.addEventListener('click',async()=>{
+        if(learningBusy)return;
+        learningBusy=true;learn.disabled=true;
+        const action=$('learn-action').value.trim();
+        try{
+          const frame=await api('api/radio/capture?radio='+e.radio+'&seq='+e.sequence+'&learn=1&boot='+e.boot_id);
+          if(frame.boot_id!==e.boot_id||frame.sequence!==e.sequence||frame.radio!==e.radio)
+            throw new Error('Capture identity changed');
+          addLearningSample(frame,action);
+          learn.textContent='Example selected';
+        }catch(error){renderLearningSelection(error.message);learn.textContent='Add as learning example';}
+        finally{learningBusy=false;learn.disabled=false;}
+      });
+      panel.append(learn);
     }
     cell.append(panel);detailRow.append(cell);
     tbody.append(tr,detailRow);

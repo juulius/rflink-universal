@@ -15,9 +15,9 @@ constexpr uint32_t kResolutionHz=1000000;  // 1 microsecond per tick
 // Radio Gaga's 30us input filter is a requested *RF* filter, not directly
 // valid as the ESP32-S3 RMT hardware glitch threshold. The latter is an
 // 8-bit count clocked from the RMT source (~80MHz; 255 ticks ~= 3187ns).
-constexpr uint32_t kRequestedFilterUs=30; // v0.6.6 remote_receiver filter
+constexpr uint32_t kRequestedFilterUs=kDecoderMinPulseUs; // v0.6.6 remote_receiver filter
 constexpr uint32_t kRequestedFilterNs=kRequestedFilterUs*1000u;
-constexpr uint32_t kIdleNs=5000000;       // v0.6.6 idle=5ms
+constexpr uint32_t kIdleNs=kDecoderIdleUs*1000u;       // v0.6.6 idle=5ms
 constexpr uint32_t kMaxHardwareFilterTicks=255u;
 static_assert(kRequestedFilterUs>0 && kResolutionHz==1000000);
 struct Completion { uint32_t symbols; uint8_t slot; RmtCaptureMeta meta; };
