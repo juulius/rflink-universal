@@ -309,3 +309,7 @@ New streaming RAW windows appear under Logs > 868.30 MHz. Expand a row or export
 ### Signal strength during receive testing
 
 The Experimental receiver distinguishes current channel RSSI (Received Signal Strength Indicator) from a capture-associated measurement. A capture without an eligible sample displays unknown signal strength, not the last idle reading. During board testing, export the universal diagnostics CSV after repeated known remote-control actions and compare reception, RSSI coverage and loss counters. The FIFO sampling coverage follow-up is pending hardware validation.
+
+### Test the doorbell decoders (Experimental)
+
+Open Logs > Radio > 433.92 MHz after installing a validated build containing the native doorbell increment. Press a known doorbell several times, with pauses, and look for **Byron SX (doorbell candidate)** or **Doorbell32 (doorbell candidate)**. A single timing match and a repeated matching code are distinguished; neither is an enrolled device or checksum-verified message. Export the universal CSV promptly and note the action times. No TX is enabled. Existing original RAW details remain available.

@@ -151,8 +151,19 @@ void NativeDecoder::on_pulses(RadioId radio, uint32_t frequency_hz,
                         std::memory_order_relaxed);
    kind=EventKind::fineoffset_wh2;
  }
+ // Use existing decoder dispatch; a timing candidate never overrides a
+ // checksummed weather match or a user recipe. No claimed device identity.
+ uint16_t repeat=0;
+ if(radio==RadioId::rf43392){
+   const auto frame=kind==EventKind::raw_pulses
+     ?doorbell433::decode(durations_us,count,frequency_hz):doorbell433::Frame{};
+   const auto clock=uptime_provider_.load(std::memory_order_relaxed);
+   repeat=doorbell_repeat_.observe(frame,clock?clock():0,clock!=nullptr)?1:0;
+   if(frame.protocol==doorbell433::Protocol::byron_sx)kind=EventKind::byron_sx_candidate;
+   else if(frame.protocol==doorbell433::Protocol::doorbell32)kind=EventKind::doorbell32_candidate;
+ }
  // Every received capture is still retained in the same immutable RX ring.
- record_event(radio,kind,count,0,outcome==UserRxOutcome::ambiguous,
+ record_event(radio,kind,count,repeat,outcome==UserRxOutcome::ambiguous,
               durations_us,nullptr,frequency_hz);
  // Neither official sensor detection nor user recipe matching authorizes TX,
  // pairing, HA entity creation or automatic assignment to physical devices.

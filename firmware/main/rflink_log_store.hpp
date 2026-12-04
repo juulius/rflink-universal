@@ -38,7 +38,8 @@ enum class LogCode : uint16_t {
   rx868_carrier_period=56, // Sampled RF activity only; shared Noise metadata, not a decoded frame
   rx868_carrier_raw=57, // Carrier-triggered clocked evidence, unverified
   rx868_fifo_stream_raw=58, // Carrier-associated continuous FIFO evidence, unverified
-  rx_universal_capture_fallback=59 // Migration diagnostics: count=interval, value=reason
+  rx_universal_capture_fallback=59, // Migration diagnostics: count=interval, value=reason
+  byron_sx_candidate=60, doorbell32_candidate=61 // value: 0 single, 1 repeated timing candidate
   // 868 fault records: system stream, radio=2; count=RXBYTES available,
   // value=ESP-IDF outcome (0 when successful rearm). Detailed MARCSTATE in
   // the existing PSRAM system detail arena; no RF payload is logged.
@@ -70,12 +71,15 @@ struct SavedLogLimits {
 // Classify only after decoder dispatch; never gate a decoder based on this
 // initial retention heuristic. A failed match is not by itself noise.
 enum class Rx433Disposition : uint8_t { noise, raw_candidate, recognized };
+inline bool is_doorbell_candidate(LogCode code) {
+  return code==LogCode::byron_sx_candidate || code==LogCode::doorbell32_candidate;
+}
 inline Rx433Disposition classify_433_capture(uint8_t stage,uint16_t original_count,
     uint16_t decoder_count,bool decoded,LogCode code) {
   if(decoded && (code==LogCode::user_rx_match ||
                  code==LogCode::acurite_609txc || code==LogCode::fineoffset_wh2))
     return Rx433Disposition::recognized;
-  if(decoded && code==LogCode::user_rx_ambiguous)
+  if(decoded && (code==LogCode::user_rx_ambiguous || is_doorbell_candidate(code)))
     return Rx433Disposition::raw_candidate;
   if(stage==0 && decoded && original_count>=6 && decoder_count>=6)
     return Rx433Disposition::raw_candidate;
@@ -207,7 +211,7 @@ class LogStore {
     // remain backwards compatible. Route only this precise code and band.
     const size_t index=(stream==LogStream::signal &&
                         (code==LogCode::rmt_raw_capture ||
-                         (code==LogCode::user_rx_ambiguous && (flags&kUnified433Capture))) && radio<2)
+                         ((code==LogCode::user_rx_ambiguous || is_doorbell_candidate(code)) && (flags&kUnified433Capture))) && radio<2)
       ?kLogRings+radio
       :(radio==2 && ((stream==LogStream::noise && code==LogCode::unknown_packet) ||
                        (stream==LogStream::signal && (code==LogCode::rx868_sync_raw_candidate || code==LogCode::rx868_carrier_raw || code==LogCode::rx868_fifo_stream_raw))))
@@ -224,7 +228,7 @@ class LogStore {
         ++rx_counts_.messages[radio];
       if((stream==LogStream::signal &&
           (code==LogCode::rmt_raw_capture || code==LogCode::rx868_sync_raw_candidate || code==LogCode::rx868_carrier_raw || code==LogCode::rx868_fifo_stream_raw ||
-           (code==LogCode::user_rx_ambiguous && (flags&kUnified433Capture)))) ||
+           ((code==LogCode::user_rx_ambiguous || is_doorbell_candidate(code)) && (flags&kUnified433Capture)))) ||
          (stream==LogStream::noise && code==LogCode::unknown_packet))
         ++rx_counts_.candidates[radio];
     }

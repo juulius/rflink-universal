@@ -17,6 +17,10 @@ Use the current Experimental hardware and existing Analyzer. First validate #290
 
 These are vertical slices, not six mandatory global migrations. A first RX-only doorbell can progress before 868 is perfected; a new live decoder must have reliable labeled evidence for its own path. Existing known protocol handling must not regress. Do not make generic classification a mandatory gate that rejects captures before decoder validation.
 
+## Current decoder increment
+
+Build 88 captured a time-correlated burst of repeated 32-bit PWM frames. Implement the two RX-only doorbell candidates (Byron SX and Doorbell32) via the existing decoder path now; use their log names and repeat status in the next labeled test instead of asking the owner to compare anonymous RAW manually. Do not equate protocol shape with verified device identity. Continue the acceptance tests and independent 868 follow-up.
+
 ## Immediate board test
 
 - Install the intended validated Experimental release containing #290 through the existing Builder; preserve recovery image and exact board/SPI settings. Verify reported version rather than assuming a merge installed it.
