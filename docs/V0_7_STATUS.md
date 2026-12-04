@@ -50,9 +50,13 @@ Build 88 private export provides a time-correlated 433.92 MHz burst with ten con
 
 Native decoder dispatch now consumes `RxCapture`; previous pulse/packet driver entry methods are isolated in a reusable compatibility adapter with bounded metadata staging and no RAW copy. Native decoder descriptors and user recipes use `DecoderInputConfig`; the two old user runtime matching paths are removed. Live streaming FIFO windows reach the same boundary independently of log retention and report no compatible decoder until validated framing is implemented. Existing fixed-packet codecs, pulse filters, user VM/NVS layout and log counters are preserved. Decoder input counters expose actual dispatch, streaming windows and unsupported input categories (not all individual codec misses). Integrated into main by #295 with all four CI workflows passing. The common user-facing catalog/editor remains pending; no hardware claim. The new metadata object is capped at 4 KiB and requires target memory/stack and reception validation.
 
-## Common decoder result increment — pending CI
+## Common decoder result increment — merged, board validation pending
 
 Native codecs and the user VM now return the existing `DecodeResult` with explicit verdict and integrity. One synchronous trusted internal result callback and one redacted legacy event projection replace separate packet/pulse outcome emission. RAMSES and weather checksums, structural Itho, user recipe acceptance and timing-only doorbell candidates are distinct. A RAMSES/Itho collision retains established precedence and a collision flag; timing-only candidates have no established identity or action. No payloads, identifiers or measurements added to unauthenticated diagnostics. No new persistent format, storage, receiver or TX behavior. Streaming windows remain unsupported until framing. The common catalog/editor and device integration are separate next work; physical acceptance remains pending.
+
+## Decoder catalog — source pending CI
+
+The new Decoders page reads one on-demand, versioned catalog from the existing status API in local and Ingress views. Native descriptors and the existing immutable boot user library supply the same input fields; custom names/IDs and RF data are not exposed. Configured, installed, compatible and receiver-listening states are separate. Fixed-packet recipes are explicitly not ready on Experimental continuous FIFO. This is a real read-only overview, not a new storage model or working editor. Editing, device enrollment and hardware validation remain open. PR #296 is merged with all final workflows green.
 
 ## Next gate
 

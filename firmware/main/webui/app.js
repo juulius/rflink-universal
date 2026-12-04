@@ -10,7 +10,7 @@ let currentPage='status', lastStatus=null, lastEvents=[], logSource='all';
 let consoleConnected=false, consoleCursor=0, consoleBootId=null, consoleBusy=false;
 let statusBusy=false, logsBusy=false, historyBusy=false;
 let logPageCursors=[0],logSnapshot=0,logHasOlder=false,logLivePaused=false;
-const webPages=['status','devices','logs','learn','diagnostics','settings'];
+const webPages=['status','devices','logs','learn','diagnostics','settings','decoders'];
 const webActions=['page_open','log_source','log_radio','log_noise','log_expand',
   'log_collapse','log_export','log_older','log_newer','log_latest',
   'console_connect','console_disconnect','console_clear','diagnostics_refresh',
@@ -83,6 +83,7 @@ function showPage(page){
     else item.removeAttribute('aria-current');
   }
   if(page==='logs')refreshLogs();
+  if(page==='decoders'){ $('decoder-list').replaceChildren();$('decoder-summary').textContent='Loading decoder library…';refreshStatus(); }
   if(page==='diagnostics'){refreshHistory();pollConsole();}
   if(page==='settings')refreshSettings();
   if(page==='status')refreshEvents();
@@ -113,10 +114,12 @@ function offline(error){
   $('system-health').textContent='Not reachable';
   $('system-hint').textContent=error.message;
   renderOtaReadiness(null);
+  if(currentPage==='decoders'){ $('decoder-list').replaceChildren();$('decoder-summary').textContent='RFLink not reachable. Refresh to retry.'; }
   if(!nextErrorShown){console.warn('Native RFLink status unavailable:',error.message);nextErrorShown=true;}
 }
 function renderStatus(s){
   lastStatus=s;
+  if(currentPage==='decoders')renderDecoderCatalog(s);
   $('log-universal-option').hidden=s.rx_capture_export_v2!==true;
   if(s.rx_capture_export_v2!==true)$('log-universal-format').checked=false;
   nextErrorShown=false;
@@ -199,10 +202,54 @@ function renderStatus(s){
 async function refreshStatus(){
   if(statusBusy)return;
   statusBusy=true;
-  try{renderStatus(await api('/api/status'));}
+  try{renderStatus(await api('/api/status'+(currentPage==='decoders'?'?decoder_catalog=1':'')));}
   catch(error){offline(error);}
   finally{statusBusy=false;}
 }
+function renderDecoderCatalog(s){
+  const target=$('decoder-list'),summary=$('decoder-summary');
+  const catalog=s.decoder_catalog;
+  target.replaceChildren();
+  if(!catalog || catalog.version!==1 || !Array.isArray(catalog.entries)){
+    summary.textContent='Decoder library unavailable. Wait for radio startup or update the firmware.';
+    return;
+  }
+  const rows=catalog.entries;
+  const available=d=>d.installed===true && d.receiver_compatible===true && d.receiver_listening===true;
+  const storage=['Empty','Loaded','Recovered (read-only)','Invalid snapshots','Read or install error'];
+  summary.textContent=rows.filter(available).length+' ready · '+rows.filter(d=>d.source==='built_in').length+
+    ' built-in · '+rows.filter(d=>d.source==='custom').length+' custom · User storage: '+
+    (storage[catalog.storage_state]||'Not available')+(catalog.custom_loaded?'':' (custom library unavailable)');
+  const hz=n=>Number.isFinite(n)&&n>0?(n/1000000).toFixed(2):'—';
+  const integrity={checksum:'Checksum',structural:'Structure only',timing:'Timing candidate',recipe:'Custom recipe'};
+  for(const d of rows){
+    const card=document.createElement('article');card.className='card decoder-card';
+    const head=document.createElement('div');head.className='card-title';
+    const name=document.createElement('h2');name.textContent=d.name||'Unknown decoder';
+    const state=document.createElement('span');state.className='radio-status';
+    let label='Ready for RX',level='online';
+    if(!d.configured_enabled){label='Disabled';level='';}
+    else if(!d.installed){label='Not installed';level='warn';}
+    else if(!d.receiver_compatible){label=d.evidence==='fifo_bytes'?'Needs packet framing':'Unsupported input';level='warn';}
+    else if(!d.receiver_listening){label='Receiver not listening';level='warn';}
+    markStatus(state,label,level);
+    head.append(name,state);card.append(head);
+    const meta=document.createElement('p');meta.className='subtle small';
+    meta.textContent=(d.source==='custom'?'Custom':'Built-in')+' · RX only · '+(integrity[d.integrity]||'Unknown integrity');
+    card.append(meta);
+    const frequency=hz(d.frequency_min_hz)+(d.frequency_min_hz===d.frequency_max_hz?'':'–'+hz(d.frequency_max_hz))+' MHz';
+    const evidence=d.evidence==='signed_pulses_us'?'Pulse durations':d.evidence==='fifo_bytes'?'Packet bytes':'Unsupported';
+    for(const [key,value] of [['Frequency',frequency],['Modulation',(d.modulation||'—').toUpperCase()],
+      ['Input',evidence],['Length',d.min_units===d.max_units?String(d.min_units):d.min_units+'–'+d.max_units],
+      ['Radio binding',d.radio===null?'Any compatible radio':(radioNames[d.radio]||'Unknown')]]){
+      const row=document.createElement('div');row.className='info-row';
+      const k=document.createElement('span'),v=document.createElement('strong');
+      k.textContent=key;v.textContent=value;row.append(k,v);card.append(row);
+    }
+    target.append(card);
+  }
+}
+$('decoder-refresh').addEventListener('click',refreshStatus);
 function renderRecent(events){
   const target=$('recent-events');target.replaceChildren();
   const rows=events.slice(-6).reverse();

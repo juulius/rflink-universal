@@ -16,6 +16,7 @@
     <nav id="nav" aria-label="Pages">
       <button class="nav-item active" data-page="status" aria-current="page"><span aria-hidden="true">◫</span>Status</button>
       <button class="nav-item" data-page="devices"><span aria-hidden="true">▣</span>Devices</button>
+      <button class="nav-item" data-page="decoders"><span aria-hidden="true">⌘</span>Decoders</button>
       <button class="nav-item" data-page="logs"><span aria-hidden="true">≡</span>Logs</button>
       <button class="nav-item" data-page="learn"><span aria-hidden="true">◎</span>Add device</button>
       <div class="nav-group-label nav-spaced">SYSTEM</div>
@@ -52,6 +53,12 @@
       <section class="page" data-view="devices" aria-labelledby="devices-title">
         <div class="page-intro"><div><p class="eyebrow">YOUR RF DEVICES</p><h1 id="devices-title">Devices</h1><p class="subtle">Manage learned remote controls and connected RF devices.</p></div></div>
         <div class="card empty-state"><span class="empty-icon">▣</span><h2>Native device library is being migrated</h2><p>The CC1101 radio subsystem can start, but v0.7 does not yet provide the persistent device list or authorized control API used by v0.6.6. No sample devices or non-functional control buttons are shown.</p><button class="secondary" data-goto="status">View radio status</button></div>
+      </section>
+      <section class="page" data-view="decoders" aria-labelledby="decoders-title">
+        <div class="page-intro"><div><p class="eyebrow">RF PROTOCOLS</p><h1 id="decoders-title">Decoders</h1><p class="subtle">Built-in and custom decoders in one library, across all radios.</p></div><button id="decoder-refresh" class="secondary">Refresh</button></div>
+        <p id="decoder-summary" class="subtle" role="status">Loading decoder library…</p>
+        <div id="decoder-list" class="radio-grid"></div>
+        <p class="subtle small">Ready means a compatible receiver is listening, not that a device has been verified. This is a read-only overview. Custom names and RF codes are private; editing and device enrollment are not yet available.</p>
       </section>
       <section class="page" data-view="logs" aria-labelledby="logs-title">
         <div class="page-intro logs-page-intro"><div><p class="eyebrow">EVENTS</p><h1 id="logs-title">Logs</h1><p class="subtle">Radio, System and Web events. Include noise when needed.</p></div><a id="log-export" class="button secondary" href="/api/logs.csv" download="RFLink_Diagnostics_Full.csv" title="All retained Radio/Noise/System/Web logs, raw RF samples and live diagnostic snapshot; no viewing filters">Export full CSV</a></div>
