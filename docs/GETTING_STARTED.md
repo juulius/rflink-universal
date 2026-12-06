@@ -325,3 +325,5 @@ Open Logs > Radio and expand a known received event. Set an action label in Deco
 ## Decoder results in Logs
 
 Open Logs → Radio. Decoder and Result show the existing event verdict independently of frequency. A checksum, structural or recipe match does not establish an enrolled device; doorbell timing candidates are not checksum-validated. Select Result (this page) to narrow the currently loaded events and use Older or Newer to inspect other pages. Include noise remains independent. Export full CSV still exports all retained logs regardless of these display filters.
+
+**Experimental RAMSES-II receive check:** After the new firmware passes CI, install on the test board using the existing Builder. In Logs select 868.30 MHz, operate the known ventilation remote ten times with spaced actions and record timestamps. Look for RAMSES-II command/status records and export the full CSV promptly. RAW windows remain available separately. A checksum-valid telegram is not a paired device or proof of a physical action; no new TX or automatic pairing is enabled.

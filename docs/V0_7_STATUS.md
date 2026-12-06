@@ -13,6 +13,10 @@ Updated 2026-12-04. This page describes what is present and what is verified; th
 
 The [generated Ingress UI contract](WEB_UI_SOURCE.md) makes the native web UI the canonical source, retaining only explicit transport adapters and the local-only historical bench exclusion. The initial generated assets are byte-identical; PR #300 merged with green source checks. Builder 0.6.72 packages the current UI and introduces a PR version-increase gate for changed generated assets; release and browser/board acceptance remain separate. The existing Ingress CSV transport is unchanged.
 
+## Experimental live RAMSES-II increment
+
+The build 94 owner diagnostic review found ten checksum-valid RAMSES-II telegrams in nine retained FIFO windows using an independent implementation of the existing codec rules. This change routes bounded contiguous windows into the native codec via the shared capture input, including multiple telegrams per window; no cross-gap stitching or fixed-packet assumption. Original RAW retention remains unchanged and recognized events are separate metadata records. The existing command/mode result is reused; no device identity or TX is asserted. The new path requires host, official ESP-IDF and controlled physical validation before acceptance. The offline Analyzer remains observation-only for these windows.
+
 ## Functional status
 
 | Capability | Current evidence / limit |

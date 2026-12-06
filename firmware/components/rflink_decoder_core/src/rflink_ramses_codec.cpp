@@ -105,12 +105,18 @@ bool decodeWire(const uint8_t* wire, size_t n, Frame& result) {
 }
 
 bool decodePacked(const uint8_t* packed, size_t n, Frame& result) {
-  if (!packed || n < 16 || n > 256) return false;
+  if (n > 256) return false;
+  size_t cursor = 0;
+  return nextPackedFrame(packed, n, cursor, result);
+}
+
+bool nextPackedFrame(const uint8_t* packed, size_t n, size_t& cursor, Frame& result) {
+  if (!packed || n < 16 || n > 384 || cursor > n * 8) return false;
   const size_t total_bits = n * 8;
   // Search bit-by-bit for UART-framed last three sync bytes 33 55 53.
   // Unlike byte-aligned decoders, this supports the partial preamble in the
   // 63-byte packet captures. Checksum+exact length prevent spurious matches.
-  for (size_t start = 0; start + 40 <= total_bits; ++start) {
+  for (size_t start = cursor; start + 40 <= total_bits; ++start) {
     uint8_t a = 0, b = 0, c = 0;
     if (!uartByte(packed, total_bits, start, a) || a != 0x33 ||
         !uartByte(packed, total_bits, start + 10, b) || b != 0x55 ||
@@ -123,7 +129,10 @@ bool decodePacked(const uint8_t* packed, size_t n, Frame& result) {
       if (!uartByte(packed, total_bits, pos, v)) break;
       encoded[decoded_bytes++] = v;
       if (v == 0x35) {
-        if (decodeEncoded(encoded, decoded_bytes, result)) return true;
+        if (decodeEncoded(encoded, decoded_bytes, result)) {
+          cursor = pos + 10;
+          return true;
+        }
         break;
       }
     }

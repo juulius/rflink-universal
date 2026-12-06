@@ -181,22 +181,55 @@ int main(){
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::byron_sx_candidate);
   assert(observed.verdict==DecodeVerdict::candidate && observed.protocol=="byron_sx");
-  // Actual unified path: bytes with the same contents as a valid legacy
-  // packet but a streaming window boundary must not be interpreted as one.
+  // A bounded window can contain multiple arbitrarily aligned, checksum-
+  // protected frames. They are NOT fixed packets and retain RAW only once.
   using namespace rflink::universal;
+  std::array<uint8_t,384> stream{};
+  auto embed=[&](const std::array<uint8_t,63>& src,size_t offset){
+    for(size_t i=0;i<src.size()*8;++i)
+      if(src[i/8]&(0x80u>>(i%8)))stream[(offset+i)/8]|=0x80u>>((offset+i)%8);
+  };
+  embed(packet_a,641);embed(packet_b,2103);
   auto& window=d.begin_input(RadioId::rf86830,868299900u,
-      RxRawView::packed(EvidenceKind::fifo_bytes,packet_a.data(),packet_a.size()),
+      RxRawView::packed(EvidenceKind::fifo_bytes,stream.data(),stream.size()),
       "carrier_associated_window","fsk2");
   const auto before=d.snapshot();
+  const auto calls_before=result_calls;
   d.on_capture(window);
   const auto after=d.snapshot();
-  assert(observed.verdict==DecodeVerdict::unsupported && !observed.valid && observed.protocol.empty());
+  assert(observed.verdict==DecodeVerdict::matched && observed.valid && observed.protocol=="ramses_ii");
   assert(after.capture_inputs==before.capture_inputs+1);
   assert(after.stream_inputs==before.stream_inputs+1 &&
-         after.unsupported_inputs==before.unsupported_inputs+1);
-  assert(after.ramses_messages==before.ramses_messages &&
-         after.packet_inputs==before.packet_inputs);
-  assert(!kIthoDecoder.input.accepts(window));
+         after.unsupported_inputs==before.unsupported_inputs);
+  assert(after.ramses_messages==before.ramses_messages+2 &&
+         after.packet_inputs==before.packet_inputs && result_calls==calls_before+2);
+  assert(after.last_ramses_command==0x22f1 && !kIthoDecoder.input.accepts(window));
+  assert(kRamsesWindowInput.accepts(window));
+  // Repeated coordinates in one epoch cannot count the same telegrams twice.
+  window.identity.rx_epoch.set(12,State::reported,"test");
+  window.raw_metadata.source_offset.set(4000,State::reported,"test");
+  window.raw_metadata.source_offset_unit.set("bytes",State::reported,"test");
+  d.on_capture(window);
+  assert(d.snapshot().ramses_messages==after.ramses_messages+2);
+  d.on_capture(window);
+  assert(d.snapshot().ramses_messages==after.ramses_messages+2);
+  assert(observed.verdict==DecodeVerdict::none);
+  window.identity.rx_epoch.set(13,State::reported,"test");
+  d.on_capture(window);
+  assert(d.snapshot().ramses_messages==after.ramses_messages+4);
+  // A zeroed window and a frame with no valid terminator cannot emit matches.
+  std::array<uint8_t,384> empty{};
+  auto& noise_window=d.begin_input(RadioId::rf86830,868299900u,
+      RxRawView::packed(EvidenceKind::fifo_bytes,empty.data(),empty.size()),
+      "carrier_associated_window","fsk2");
+  d.on_capture(noise_window);
+  assert(observed.verdict==DecodeVerdict::none && d.snapshot().ramses_messages==after.ramses_messages+4);
+  // Wrong band: no compatibility and no recognition.
+  auto& wrong_window=d.begin_input(RadioId::rf43392,433920000u,
+      RxRawView::packed(EvidenceKind::fifo_bytes,stream.data(),stream.size()),
+      "carrier_associated_window","fsk2");
+  d.on_capture(wrong_window);
+  assert(observed.verdict==DecodeVerdict::unsupported && d.snapshot().ramses_messages==after.ramses_messages+4);
   auto& pulse_capture=d.begin_input(RadioId::rf43392,433920000u,
       RxRawView::pulses(pulses,4),"filtered_pulses","ook");
   assert(!kIthoDecoder.input.accepts(pulse_capture));
@@ -208,7 +241,7 @@ int main(){
   d.on_capture(other_slot);
   used=d.recent_events(events,32);
   assert(events[used-1].kind==EventKind::doorbell32_candidate);
-  assert(result_calls==d.snapshot().capture_inputs); // one result per input, including rejected/unsupported
+  assert(result_calls==d.snapshot().capture_inputs+3); // three two-telegram stream inputs
   // Both user recipe types must traverse the same NativeDecoder result
   // observer and existing redacted event projection as built-in codecs.
   NativeDecoder custom;

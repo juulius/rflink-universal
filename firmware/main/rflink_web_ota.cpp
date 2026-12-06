@@ -624,7 +624,7 @@ static std::string status_snapshot_json(bool include_decoder_catalog){
         {{rflink::rf_profile(rflink::RfProfileId::ook_43342_pulses).frequency_hz,
           rflink::rf_profile(rflink::RfProfileId::ook_43392_pulses).frequency_hz,
           rflink::rf_profile(stream_868_build?rflink::RfProfileId::stream_868_rx:
-            sync_868_build?rflink::RfProfileId::sync_868_bench:rflink::RfProfileId::itho_868_packet).frequency_hz}}};
+            sync_868_build?rflink::RfProfileId::sync_868_bench:rflink::RfProfileId::itho_868_packet).frequency_hz}},stream_868_build};
       snapshot+=",\"decoder_catalog\":"+rflink::decoder_catalog_json(receivers,
         radio_ready?decoder_library_provider:nullptr,dc.user_library_storage_state,
         radio_ready && decoder_library_installed);
