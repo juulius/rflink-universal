@@ -70,10 +70,15 @@ class RadioCaptureVisibility(unittest.TestCase):
             self.assertIn(label,HTML)
         for label in ('renderLogCaptureDiagnostics','forwarded_frames',
                       'full_frames','filtered_frames','decode_pulses_',
-                      "selected==='0'?'43342':'43392'",'retained events on this page',
+                      "selected==='0'?'43342':'43392'",'matching events on this page',
                       "button.dataset.radioLog", "$('log-noise').checked=true"):
             with self.subTest(label=label):
                 self.assertIn(label,APP)
+        # The result filter is page-local: count only rows actually displayed.
+        for app in (APP,(ROOT/'rflink_builder/static/rflink_web/app.js').read_text()):
+            self.assertIn("const displayed=events.filter(eventIsVisible).slice().reverse();",app)
+            self.assertIn("$('log-feedback').textContent=displayed.length+",app)
+            self.assertIn("matching events on this page",app)
         self.assertIn("['radio','all'].includes(logSource)&&radio",APP)
         self.assertIn("p.set('radio',radio)",APP)
         self.assertIn("if(noise&&['all','radio'].includes(logSource))p.set('noise','1')",APP)
