@@ -2,7 +2,7 @@
   "version": "0.7.0-n16r8-s20-b9d3226e6",
   "codename": "Radioactive",
   "status": "source-only-no-ESP-IDF-build",
-  "source_fingerprint": "3fd3615d3a19",
+  "source_fingerprint": "a059b3958810",
   "files": [
     {
       "path": "BUILD_OFFLINE.bat",
@@ -56,8 +56,8 @@
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_decoder_input.hpp",
-      "bytes": 2809,
-      "sha256": "52b873289f2409d9b1423e8f210f7d9063e0fb6678879b5ecfd7e2d0eeb24925"
+      "bytes": 2564,
+      "sha256": "88b50f4c331d569b993b2ef373c354b627283c33d14dc6ddd85dd50b45162dd1"
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_itho_codec.hpp",
@@ -66,13 +66,13 @@
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_native_decoder.hpp",
-      "bytes": 6312,
-      "sha256": "ba71437aecaddb1b9f558acd7befdce1488641a8ddf8c433b1a61c372d6d7436"
+      "bytes": 5984,
+      "sha256": "28a1b713846c2982c97cdabe5782bb43463718a4198d417247a7e4f17077f0ed"
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_ramses_codec.hpp",
-      "bytes": 2105,
-      "sha256": "009418bbf1f0dc5e9fb3f410f6cc62ec53b218f237d42c783a56b523354c5a71"
+      "bytes": 1772,
+      "sha256": "c0ed8d12f9cfcd6139eb9d11521b33f26cc9e5d1f6d1924d76e2ab943b436e47"
     },
     {
       "path": "components/rflink_decoder_core/include/rflink_ramses_tx.hpp",
@@ -116,13 +116,13 @@
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_native_decoder.cpp",
-      "bytes": 16045,
-      "sha256": "b2f781608d067bef859e383a9752e6d0a3b95b6e9887b48c7cfffecad4948ed4"
+      "bytes": 14054,
+      "sha256": "65bb47be432fb924d30cae39a2ff258bd29698e6cd2b8e8ed5e577b6614cb75a"
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_ramses_codec.cpp",
-      "bytes": 6845,
-      "sha256": "fc1f119e51300af0561e600119a80ce37ae2c0b018f268be9c491b6e7f70574b"
+      "bytes": 6578,
+      "sha256": "a2829e00e7132bbed9db8abf02eb27be176ab77c167d6839ad1cae2d6117cab6"
     },
     {
       "path": "components/rflink_decoder_core/src/rflink_ramses_tx.cpp",
@@ -456,8 +456,8 @@
     },
     {
       "path": "main/rflink_decoder_catalog.hpp",
-      "bytes": 4004,
-      "sha256": "be8730870591297dc337591b40e698bc9bbd0f062e92e617a0a548064147d66c"
+      "bytes": 3828,
+      "sha256": "cf2691dd52e795095a1bd3862a06a5d62ace5066d5624b72c241514941fd9a69"
     },
     {
       "path": "main/rflink_decoder_edit.hpp",
@@ -611,8 +611,8 @@
     },
     {
       "path": "main/rflink_web_ota.cpp",
-      "bytes": 160672,
-      "sha256": "875c879f6f1fdee969208afe7653231608c4c3ae872be40f86f90ba79035d463"
+      "bytes": 160655,
+      "sha256": "56bf1196e19fc0e47c5803bcb01b4955c7080b3dd3678dc8902ae0b9d2a4cb38"
     },
     {
       "path": "main/rflink_web_ota.hpp",
@@ -621,18 +621,18 @@
     },
     {
       "path": "main/webui/app.css",
-      "bytes": 24169,
-      "sha256": "7401d73e6e883ba214828872e648b25998ebbcdc34cebd3eba9ca358147adaac"
+      "bytes": 24723,
+      "sha256": "8ef33881c97524f05a278c850731ad1b5494eaeaaf929238df0d78cba1bac441"
     },
     {
       "path": "main/webui/app.js",
-      "bytes": 115380,
-      "sha256": "17373928c187270d50e6827890cb86cb79badd53e181d08320d5dd0bdcabd40c"
+      "bytes": 117211,
+      "sha256": "b97285c9b3aff2c1c19a1b468aab663f65972a2b893141aad67c597021b1fea6"
     },
     {
       "path": "main/webui/index.html",
-      "bytes": 31474,
-      "sha256": "b86f9471837593eba681ebb8f4a1b1aa73f2d18e672bc6f39eca15ac727115d2"
+      "bytes": 31925,
+      "sha256": "ac010de714b1cd81c1c6973620a10143107b4f7871ce2972d9bd3c3502c53089"
     },
     {
       "path": "partitions.csv",
@@ -941,8 +941,8 @@
     },
     {
       "path": "tests/test_native_decode.cpp",
-      "bytes": 17262,
-      "sha256": "830ea015e048acf2bb1e4d69f1b4524897fbe8442d0958cd998a0de83ccb54b2"
+      "bytes": 15382,
+      "sha256": "95411fb5399611075764e7795bcf0d5fe86fda733702987b4194111c9ff4c181"
     },
     {
       "path": "tests/test_native_rmt_filter.cpp",

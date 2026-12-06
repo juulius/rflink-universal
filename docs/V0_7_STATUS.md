@@ -74,6 +74,10 @@ The existing Decoders page now offers explicit authorized load, create/replace R
 
 Select retained eligible events from Logs, assign an action label, and reuse the existing decoder editor/codebook/NVS save. For complete consolidated 433 captures, the read-only capture API reconstructs filtered decoder input using the live 30 us filter and 5 ms synthetic idle tail; the recorded decoder count must agree. Fixed 63-byte packet evidence is supported; stream windows, incomplete captures, ambiguous events and missing detail are refused. Browser-only selection is limited to 12 examples, 8192 characters, one boot/radio/format, and a one-second minimum gap between selected events (not proof of independent actions). No new RX buffer or automatic save. Users still need independent known presses and explicit authenticated validation/save, then restart. #298 merged with four green workflows. Hardware and full enrollment remain pending.
 
+## Decoder result columns — source pending CI
+
+Local and generated Ingress Logs show Decoder and Result from the existing redacted event codes. The display separates checksum, structural and recipe acceptance from timing candidates, ambiguous and unknown evidence; no private recipe identifiers or device claims. The result filter applies to the loaded page and does not change paging, retention or full CSV. Builder 0.6.73 is prepared; hardware/browser validation is pending.
+
 ## Next gate
 
 Do not restart the architecture. Test the #290 firmware with labeled transmissions and the existing Analyzer, then finish the first RX-only device slice. Deferred retirement and release targets are in the [active roadmap](RX_LOGGING_ROADMAP.md). v0.6.6 remains a reference, not a runtime dependency. No new firmware build or physical test is claimed by this documentation cleanup.
