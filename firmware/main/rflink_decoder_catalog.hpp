@@ -12,10 +12,12 @@ struct CatalogReceivers {
   bool fixed_packet=false;
   std::array<bool,3> listening{};
   std::array<uint32_t,3> frequency_hz{}; // actual configured profile frequencies
+  bool streaming_fifo=false;
 };
 inline bool catalog_receiver_compatible(const DecoderInputConfig& input,const CatalogReceivers& rx){
   if(input.kind==universal::EvidenceKind::none)return false;
-  if(input.kind==universal::EvidenceKind::fifo_bytes && !rx.fixed_packet)return false;
+  if(input.kind==universal::EvidenceKind::fifo_bytes)
+    return input.phase=="carrier_associated_window"?rx.streaming_fifo:rx.fixed_packet;
   return true;
 }
 inline bool catalog_receiver_listening(const DecoderInputConfig& input,const CatalogReceivers& rx){
@@ -62,7 +64,8 @@ inline std::string decoder_catalog_json(const CatalogReceivers& rx,const UserLib
   for(const auto& d:kNativeDecoders){
     const auto integrity=d.id==kIthoDecoder.id?"structural":
       d.id==kByronDecoder.id || d.id==kDoorbellDecoder.id?"timing":"checksum";
-    row(d.id,d.name,d.input,false,true,true,integrity);
+    const auto& input=d.id==kRamsesDecoder.id && rx.streaming_fifo?kRamsesWindowInput:d.input;
+    row(d.id,d.name,input,false,true,true,integrity);
   }
   if(library){
     size_t index=0;

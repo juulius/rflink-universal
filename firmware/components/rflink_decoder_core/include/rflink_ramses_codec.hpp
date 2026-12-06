@@ -25,6 +25,11 @@ bool parseLogical(const uint8_t* logical, size_t length, Frame& result);
 // leading sync and arbitrary bit offset, rejects corrupted frames.
 bool decodePacked(const uint8_t* packed, size_t length, Frame& result);
 
+// Search one bounded, contiguous RAW window, without assuming packet alignment.
+// Cursor is the first bit to search; on success it advances past the validated
+// frame. No stitching across windows or epochs; original RF bytes stay intact.
+bool nextPackedFrame(const uint8_t* packed, size_t length, size_t& cursor, Frame& result);
+
 // Alternative for future CC1101 asynchronous GDO2 -> UART RX collection;
 // input contains UART-deframed bytes (FF 00 33 55 53 ... 35).
 bool decodeWire(const uint8_t* wire, size_t length, Frame& result);

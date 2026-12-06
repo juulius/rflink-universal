@@ -29,7 +29,7 @@ int main(){
   UserDecoder recipe;
   assert(UserLibrary::codebook("user_private_id","Private Name",samples,recipe,error));
   assert(lib.upsert_decoder(recipe,error));
-  CatalogReceivers streaming{true,false,{{true,true,true}},{{433420000u,433920000u,868299900u}}};
+  CatalogReceivers streaming{true,false,{{true,true,true}},{{433420000u,433920000u,868299900u}},true};
   CatalogReceivers packet{true,true,{{true,true,true}},{{433420000u,433920000u,868299900u}}};
   std::cout<<decoder_catalog_json(streaming,&lib,1,false)<<"\n";
   assert(lib.enable_decoder("user_private_id",true,error));
@@ -54,7 +54,9 @@ class DecoderCatalogTests(unittest.TestCase):
             stream,packet,invalid=map(json.loads,ran.stdout.splitlines())
             self.assertEqual(len(stream["entries"]),7)
             rows={r["id"]:r for r in stream["entries"]}
-            self.assertFalse(rows["ramses_ii"]["receiver_compatible"])
+            self.assertTrue(rows["ramses_ii"]["receiver_compatible"])
+            self.assertTrue(rows["ramses_ii"]["receiver_listening"])
+            self.assertEqual(rows["ramses_ii"]["phase"],"carrier_associated_window")
             self.assertFalse(rows["itho_rft"]["receiver_listening"])
             self.assertTrue(rows["doorbell32"]["receiver_listening"])
             self.assertEqual(rows["doorbell32"]["integrity"],"timing")

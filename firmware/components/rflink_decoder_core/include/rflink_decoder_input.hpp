@@ -36,6 +36,10 @@ inline constexpr DecoderInputConfig packet_input(uint8_t radio=255) {
 }
 inline constexpr NativeDecoderConfig kIthoDecoder{"itho_rft","Itho RFT",packet_input()};
 inline constexpr NativeDecoderConfig kRamsesDecoder{"ramses_ii","RAMSES-II",packet_input()};
+// Additional input capability of the SAME codec, not a second catalog entry.
+inline constexpr DecoderInputConfig kRamsesWindowInput{
+  universal::EvidenceKind::fifo_bytes,"carrier_associated_window","fsk2",
+  868200000u,868400000u,16,384,255};
 inline constexpr NativeDecoderConfig kAcuriteDecoder{"acurite_609txc","Acurite 609TXC",pulse_input(433920000u,80,1024)};
 inline constexpr NativeDecoderConfig kFineOffsetDecoder{"fineoffset_wh2","Fine Offset WH2",pulse_input(433920000u,96,1024)};
 inline constexpr NativeDecoderConfig kByronDecoder{"byron_sx","Byron SX",pulse_input(433920000u,25,26)};

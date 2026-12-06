@@ -83,6 +83,11 @@ public:
  size_t recent_events(RxRecentEvent* out,size_t max_count) const;
 private:
  DecodeResult decode_packet(const universal::RxCapture& capture);
+ void decode_stream(const universal::RxCapture& capture);
+ // Suppress a frame already emitted in overlapping prehistory within the same
+ // acquisition epoch. Coordinates are used only when actually reported.
+ struct StreamCursor { uint64_t epoch=0,end_bit=0; bool known=false; };
+ std::array<StreamCursor,3> stream_cursor_{};
  DecodeResult decode_pulses(const universal::RxCapture& capture);
  void publish_result(const universal::RxCapture& capture,const DecodeResult& result,
                      const RxPacketMetadata* quality=nullptr);

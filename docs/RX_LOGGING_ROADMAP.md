@@ -17,6 +17,10 @@ Use the current Experimental hardware and existing Analyzer. First validate #290
 
 These are vertical slices, not six mandatory global migrations. A first RX-only doorbell can progress before 868 is perfected; a new live decoder must have reliable labeled evidence for its own path. Existing known protocol handling must not regress. Do not make generic classification a mandatory gate that rejects captures before decoder validation.
 
+## Current 868 decoder increment
+
+Build 94 provided ten independently checksum-validated RAMSES-II telegrams across nine retained windows, including ventilation command/status. Owner approved enabling the live common decoder on the existing streaming RX path. Preserve receiver, RAW retention and the 433 milestone; validate ten spaced Orcon actions and a passive baseline, compare live results with private RAW replay, check memory and loss counters. The bounded decoder does not stitch separate windows, so absence of recognition is not proof of no reception. Do not equate protocol validity with verified device identity or a device action.
+
 ## Current decoder increment
 
 Build 88 captured a time-correlated burst of repeated 32-bit PWM frames. Implement the two RX-only doorbell candidates (Byron SX and Doorbell32) via the existing decoder path now; use their log names and repeat status in the next labeled test instead of asking the owner to compare anonymous RAW manually. Do not equate protocol shape with verified device identity. Continue the acceptance tests and independent 868 follow-up.

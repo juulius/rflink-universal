@@ -67,6 +67,15 @@ static void field(DecodeResult& result,const char* key,int value,const char* uni
 static DecodeResult rejected(DecodeVerdict verdict){
  DecodeResult result{};result.verdict=verdict;return result;
 }
+static DecodeResult ramses_result(const rflink_ramses_ii::Frame& frame) {
+ auto result=matched(kRamsesDecoder,DecodeIntegrity::checksum,"hvac");
+ result.diagnostic_code=frame.command;
+ field(result,"command",frame.command);
+ uint8_t mode=0;
+ if(rflink_ramses_ii::extractMode(frame,mode))field(result,"mode",mode);
+ // Address roles differ; a checksum does not establish a stable device ID.
+ return result;
+}
 void NativeDecoder::on_capture(const universal::RxCapture& c) {
  using namespace universal;
  capture_inputs_.fetch_add(1,std::memory_order_relaxed);
@@ -79,7 +88,9 @@ void NativeDecoder::on_capture(const universal::RxCapture& c) {
  }
  if(c.raw.kind()==EvidenceKind::fifo_bytes && *phase=="carrier_associated_window"){
    stream_inputs_.fetch_add(1,std::memory_order_relaxed);
-   publish_result(c,rejected(DecodeVerdict::unsupported));return;
+   if(kRamsesWindowInput.accepts(c))decode_stream(c);
+   else publish_result(c,rejected(DecodeVerdict::unsupported));
+   return;
  }
  if(c.raw.kind()==EvidenceKind::signed_pulses_us && *phase=="filtered_pulses"){
    publish_result(c,decode_pulses(c));return;
@@ -100,6 +111,34 @@ void NativeDecoder::on_capture(const universal::RxCapture& c) {
  rejected_.fetch_add(1,std::memory_order_relaxed);
  publish_result(c,rejected(DecodeVerdict::unsupported));
 }
+void NativeDecoder::decode_stream(const universal::RxCapture& capture) {
+ // Only the normal RF polarity is enabled: it is the observed profile.
+ // Each success is independently UART/Manchester/length/checksum validated.
+ // A complete RAW window may contain zero, one or several RF telegrams.
+ const auto* epoch=capture.identity.rx_epoch.value();
+ const auto* offset=capture.raw_metadata.source_offset.value();
+ const auto* unit=capture.raw_metadata.source_offset_unit.value();
+ const auto* gap=capture.integrity.gap_within.value();
+ auto& previous=stream_cursor_[*capture.identity.radio_id.value()];
+ if(gap && *gap){
+   previous={};publish_result(capture,rejected(DecodeVerdict::rejected));return;
+ }
+ const bool known=epoch && offset && unit && *unit=="bytes" &&
+   *offset<=(UINT64_MAX-capture.raw.count()*8u)/8u;
+ const uint64_t base=known?*offset*8u:0;
+ if(!known || !previous.known || previous.epoch!=*epoch)previous={};
+ size_t cursor=0;
+ if(known && previous.known && previous.end_bit>base)
+   cursor=static_cast<size_t>(std::min<uint64_t>(previous.end_bit-base,capture.raw.count()*8u));
+ bool found=false;
+ rflink_ramses_ii::Frame frame;
+ while(rflink_ramses_ii::nextPackedFrame(capture.raw.bytes(),capture.raw.count(),cursor,frame)){
+   found=true;
+   if(known)previous={*epoch,base+cursor,true};
+   publish_result(capture,ramses_result(frame));
+ }
+ if(!found)publish_result(capture,DecodeResult{});
+}
 DecodeResult NativeDecoder::decode_packet(const universal::RxCapture& capture) {
  const auto* bytes=capture.raw.bytes();
  const auto count=capture.raw.count();
@@ -114,13 +153,8 @@ DecodeResult NativeDecoder::decode_packet(const universal::RxCapture& capture) {
    const bool is_itho=itho::decode_packet(packet,itho_frame) && itho_frame.valid;
    // Preserve the established RAMSES precedence; expose the collision.
    if(is_ramses){
-     auto result=matched(kRamsesDecoder,DecodeIntegrity::checksum,"hvac");
+     auto result=ramses_result(ramses);
      result.overlapping=is_itho;
-     result.diagnostic_code=ramses.command;
-     field(result,"command",ramses.command);
-     uint8_t mode=0;
-     if(rflink_ramses_ii::extractMode(ramses,mode))field(result,"mode",mode);
-     // Address roles differ by RAMSES message; do not guess a stable identity.
      return result;
    }
    if(is_itho){
@@ -192,8 +226,8 @@ DecodeResult NativeDecoder::decode_pulses(const universal::RxCapture& capture) {
 }
 void NativeDecoder::publish_result(const universal::RxCapture& capture,const DecodeResult& result,
                                    const RxPacketMetadata* quality) {
- // Exactly one transient result per input. The public log sees only the
- // existing redacted projection below; never identity_key or fields.
+ // One result per fixed/pulse input; a stream emits one per validated
+ // telegram, or a single no-match result. Public logs remain redacted.
  if(result_observer_)result_observer_(result_ctx_,capture,result);
  if(result.verdict==DecodeVerdict::rejected){
    rejected_.fetch_add(1,std::memory_order_relaxed);return;
@@ -203,6 +237,12 @@ void NativeDecoder::publish_result(const universal::RxCapture& capture,const Dec
  }
  const auto radio=static_cast<RadioId>(*capture.identity.radio_id.value());
  const auto frequency=static_cast<uint32_t>(*capture.rf.frequency_hz.value());
+ const auto* phase=capture.raw_metadata.capture_phase.value();
+ const bool stream=capture.raw.kind()==universal::EvidenceKind::fifo_bytes &&
+   phase && *phase=="carrier_associated_window";
+ // RAW windows are already retained by the acquisition consumer; do not
+ // duplicate them as packet details or generate an extra noise row.
+ if(stream && result.verdict!=DecodeVerdict::matched)return;
  const bool packet=quality!=nullptr;
  EventKind kind=packet?EventKind::unknown_packet:EventKind::raw_pulses;
  uint16_t command=result.diagnostic_code;
@@ -243,7 +283,7 @@ void NativeDecoder::publish_result(const universal::RxCapture& capture,const Dec
  }
  record_event(radio,kind,capture.raw.count(),command,
               result.overlapping || kind==EventKind::user_ambiguous,
-              capture.raw.pulses(),capture.raw.bytes(),frequency,quality);
+              capture.raw.pulses(),stream?nullptr:capture.raw.bytes(),frequency,quality);
 }
 DecodeCounters NativeDecoder::snapshot() const {
  DecodeCounters d{};
