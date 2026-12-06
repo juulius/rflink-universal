@@ -321,3 +321,7 @@ Open **Decoders** in the RFLink menu (local or Builder Ingress). The same cards 
 ### Learn from the Logviewer
 
 Open Logs > Radio and expand a known received event. Set an action label in Decoder examples and select **Add as decoder example**. Resume live and repeat with separate presses spaced about ten seconds apart. Select one capture per press, at least three for each action. Only compatible complete inputs are accepted; a FIFO stream window is not a packet. The selection stays in browser memory until cleared or the page is reloaded; it is not saved automatically. Open the decoder editor, load the saved library with the existing key, use the selected examples, and create a draft or replace disabled rules. Explicitly enable and restart after validation. A saved recipe still needs a controlled positive/negative hardware test; timing matches do not establish device identity.
+
+## Decoder results in Logs
+
+Open Logs → Radio. Decoder and Result show the existing event verdict independently of frequency. A checksum, structural or recipe match does not establish an enrolled device; doorbell timing candidates are not checksum-validated. Select Result (this page) to narrow the currently loaded events and use Older or Newer to inspect other pages. Include noise remains independent. Export full CSV still exports all retained logs regardless of these display filters.
