@@ -2,6 +2,10 @@
 
 Updated 2026-12-04. This page describes what is present and what is verified; the [active roadmap](RX_LOGGING_ROADMAP.md) is the sole work order. The full chronological implementation history and old stage-specific details remain at [the immutable pre-cleanup revision](https://github.com/juulius/rflink-universal/blob/f09ecf15eb61f55586144e4633392502c4a7a835/docs/V0_7_STATUS.md). Historical headings such as “CI pending” are not current status.
 
+## Optional maintainer build notification
+
+A separate opt-in [private build hub notification](PRIVATE_BUILD_NOTIFICATION.md) can wake a trusted external development build service after successful owner-merged main source checks. It does not alter RFLink release/firmware behavior. Credential configuration and live end-to-end verification are pending.
+
 ## Current source baseline
 
 - Last firmware PR at review: [#290](https://github.com/juulius/rflink-universal/pull/290), merged at `f09ecf15eb61f55586144e4633392502c4a7a835`. All four final PR-head workflows succeeded: native source checks, 868 bench compile, generated firmware source refresh and Builder app image validation. The #290 physical board test is not yet demonstrated; this is not confirmation of a published or installed release.

@@ -1,0 +1,112 @@
+name: Notify private build hub
+on:
+  workflow_run:
+    workflows: ["RFLink source checks"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: private-build-hub-notification
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: >-
+      vars.BUILDHUB_DISPATCH_ENABLED == 'true' &&
+      github.repository == 'juulius/rflink-universal' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.id == 1448214426 &&
+      github.event.workflow_run.repository.id == 1448214426 &&
+      github.event.workflow_run.actor.id == 20355335 &&
+      github.event.workflow_run.triggering_actor.id == 20355335
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: buildhub-dispatch
+    steps:
+      # No checkout, cache, artifact download, or execution of the upstream run's code.
+      - name: Confirm trusted current-main merge
+        id: provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect)
+          base = "https://api.github.com/repos/juulius/rflink-universal"
+          def get(path):
+              req = urllib.request.Request(base + path, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Accept": "application/vnd.github+json",
+                  "User-Agent": "RFLink-build-notification",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              with opener.open(req, timeout=15) as response:
+                  return json.load(response)
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              run = json.load(event)["workflow_run"]
+          sha = run["head_sha"]
+          if not re.fullmatch(r"[0-9a-f]{40}", sha) or run.get("path") != ".github/workflows/validate_source.yml":
+              raise SystemExit("Unexpected source workflow identity.")
+          def eligible(pr):
+              return (pr.get("merge_commit_sha") == sha and pr.get("state") == "closed"
+                      and bool(pr.get("merged_at")) and pr["base"]["ref"] == "main"
+                      and (pr["base"].get("repo") or {}).get("id") == 1448214426
+                      and (pr["head"].get("repo") or {}).get("id") == 1448214426
+                      and pr["user"]["id"] == 20355335)
+          ready = False
+          if get("/commits/main")["sha"] == sha:
+              linked = get(f"/commits/{sha}/pulls?per_page=100")
+              candidates = [pr for pr in linked if eligible(pr)]
+              if len(linked) < 100 and len(candidates) == 1:
+                  number = candidates[0]["number"]
+                  if type(number) is not int or number <= 0:
+                      raise SystemExit("Invalid pull request number.")
+                  pr = get(f"/pulls/{number}")
+                  merger = pr.get("merged_by") or {}
+                  ready = (pr.get("merged") is True and eligible(pr)
+                           and merger.get("id") == 20355335 and merger.get("type") == "User")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print("ready=" + str(ready).lower(), file=out)
+          print("Eligible owner merge verified." if ready else "No eligible current-main merge; notification skipped.")
+          PY
+      - name: Notify the configured private build hub
+        if: steps.provenance.outputs.ready == 'true'
+        env:
+          DISPATCH_TOKEN: ${{ secrets.BUILDHUB_DISPATCH_TOKEN }}
+          DESTINATION: ${{ secrets.BUILDHUB_REPOSITORY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          token = os.environ.get("DISPATCH_TOKEN", "")
+          destination = os.environ.get("DESTINATION", "")
+          if not token or not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", destination):
+              raise SystemExit("Configure the restricted dispatch environment first.")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          url = f"https://api.github.com/repos/{destination}/actions/workflows/dispatch-wake.yml/dispatches"
+          req = urllib.request.Request(url, data=json.dumps({"ref": "main"}).encode(),
+              headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                       "Content-Type": "application/json", "User-Agent": "RFLink-build-notification",
+                       "X-GitHub-Api-Version": "2022-11-28"}, method="POST")
+          try:
+              with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as response:
+                  if response.status not in (200, 204):
+                      raise SystemExit("Unexpected dispatch response.")
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"Build hub notification failed (HTTP {error.code}).") from None
+          except urllib.error.URLError:
+              raise SystemExit("Build hub notification could not connect.") from None
+          print("Private build hub wake accepted. Compilation and publication are checked separately.")
+          PY
